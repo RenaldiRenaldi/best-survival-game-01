@@ -30,7 +30,7 @@ if (params.has('shot')) {
       if (screen === 'paused') continue;
       if (action.code === 'KeyE') world.interact();
       if (action.code === 'KeyB') { world.state.buildOpen = !world.state.buildOpen; world.state.placing = null; }
-      if (/^Digit[1-7]$/.test(action.code || '')) {
+      if (/^Digit[1-8]$/.test(action.code || '')) {
         const index = Number(action.code.slice(-1)) - 1;
         if (world.state.buildOpen && index < 4) world.chooseBuild(RECIPES[index].kind);
         else { world.state.selected = index; world.eat(ITEMS[index]); }
@@ -38,8 +38,8 @@ if (params.has('shot')) {
       if (action.type === 'click') {
         const { x, y } = action;
         if (y >= 642 && y <= 704 && x >= 280 && x < 924) {
-          const slot = Math.floor((x - 280) / 92);
-          if (slot < 7) { world.state.selected = slot; world.eat(ITEMS[slot]); }
+          const slot = Math.floor((x - 280) / 80);
+          if (slot < 8) { world.state.selected = slot; world.eat(ITEMS[slot]); }
         } else if (x > 1100 && y > 642) { world.state.buildOpen = !world.state.buildOpen; world.state.placing = null; }
         else if (world.state.buildOpen && x > 925 && x < 1250 && y >= 281 && y < 609) {
           const index = Math.floor((y - 281) / 82);

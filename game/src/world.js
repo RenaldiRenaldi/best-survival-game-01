@@ -1,4 +1,4 @@
-import { CYCLE, HOME, WORLD, RECIPES, clamp, distance, nightAmount } from './config.js';
+import { CYCLE, HOME, WORLD, RECIPES, ITEMS, clamp, distance, nightAmount } from './config.js';
 import { createRandom } from './random.js';
 
 /** Seeded ecology, survival rules, inventory, building and combat. Rendering has no authority. */
@@ -9,17 +9,19 @@ export function createWorld(seed = 7) {
     random = createRandom(seed);
     Object.assign(state, {
       seed, time: 12, elapsed: 0, day: 1, player: { ...HOME, health: 100, hunger: 100, facing: 1, walk: 0, hurt: 0, attack: 0, cooldown: 0 },
-      inventory: { wood: 0, stone: 0, berries: 0, meat: 0, torch: 0, axe: 1, fish: 0 },
+      inventory: { wood: 0, stone: 0, berries: 0, meat: 0, torch: 0, axe: 1, fish: 0, vegetables: 0 },
       resources: [], decor: [], structures: [], wolves: [], drops: [], particles: [],
       fishing: null, fishFlash: 0, resting: false, score: 0, kills: 0, gathered: 0, selected: 5, target: null, progress: 0,
+      gardenBeds: [{ x: 1360, y: 1010, crop: null, watered: false, growth: 0 }], gardening: null, titleView: false,
       buildOpen: false, placing: null, pointer: { x: HOME.x + 65, y: HOME.y + 45 },
       toast: 'The wild is quiet. Gather before dusk.', toastLife: 5, spawnTimer: 0, nightIndex: -1, over: false,
       pond: { x: 1595, y: 930, rx: 166, ry: 136 },
     });
     // The starting grove is part of the generator: every seed has a fair first day.
     const starter = [
-      ['tree', 1080, 885], ['tree', 1110, 1035], ['rock', 1265, 1010],
+      ['tree', 1080, 885], ['tree', 1110, 1035], ['rock', 1225, 1010],
       ['bush', 1330, 875], ['tree', 1315, 715], ['rock', 995, 1030],
+      ['tree', 1000, 1098], ['tree', 1660, 1098], ['tree', 1000, 1200], ['tree', 1660, 1200],
     ];
     for (const [kind, x, y] of starter) addResource(kind, x, y);
     for (let i = 0; i < 180; i++) {
@@ -58,8 +60,8 @@ export function createWorld(seed = 7) {
     if (!blocked(entity.x, entity.y + dy, radius)) entity.y += dy;
   }
   function eat(item) {
-    state.selected = ['wood', 'stone', 'berries', 'meat', 'torch', 'axe', 'fish'].indexOf(item);
-    if (!['berries', 'meat', 'fish'].includes(item)) return false;
+    state.selected = ITEMS.indexOf(item);
+    if (!['berries', 'meat', 'fish', 'vegetables'].includes(item)) return false;
     if (state.inventory[item] < 1) { toast('No food in this slot. Gather berries with E.'); return false; }
     if (state.player.hunger > 98 && state.player.health > 98) { toast('You are already well fed.'); return false; }
     state.inventory[item]--;
@@ -70,6 +72,16 @@ export function createWorld(seed = 7) {
   }
   function atFishingSpot() { return distance(state.player, { x: state.pond.x - state.pond.rx - 38, y: state.pond.y }) < 70; }
   function interact() {
+    const bed = state.gardenBeds.find(b => distance(b, state.player) < 82);
+    if (bed) {
+      let action = 'water';
+      if (bed.crop === 'ready') { action = 'harvest'; state.inventory.vegetables++; bed.crop = null; bed.watered = false; toast('+1 Vegetable / Press 8 to eat.'); float('+1 Vegetable', state.player.x, state.player.y - 60, '#c8ee9d'); }
+      else if (!bed.crop) { action = 'plant'; bed.crop = 'seedling'; bed.watered = false; bed.growth = 0; toast('Planted vegetables. Water the garden with E.'); }
+      else if (!bed.watered) { bed.watered = true; toast('Watered garden / growing fresh food.'); }
+      else toast(bed.crop === 'ready' ? 'E to harvest vegetables.' : 'Vegetables growing / ready in a few seconds.');
+      state.gardening = { action, bed };
+      return true;
+    }
     if (atFishingSpot()) {
       if (!state.fishing) { state.fishing = { timer: 0 }; toast('FISHING / Wait for a bite…'); }
       return true;
@@ -141,19 +153,22 @@ export function createWorld(seed = 7) {
     p.hurt = Math.max(0, p.hurt - dt); p.attack = Math.max(0, p.attack - dt); p.cooldown = Math.max(0, p.cooldown - dt);
     state.toastLife = Math.max(0, state.toastLife - dt);
     state.fishFlash = Math.max(0, state.fishFlash - dt);
+    for (const bed of state.gardenBeds) if (bed.crop === 'seedling' && bed.watered) { bed.growth += dt; if (bed.growth >= 8) bed.crop = 'ready'; }
     const warm = state.structures.some(s => ['campfire', 'tent'].includes(s.kind) && distance(s, p) < 220);
     p.hunger = Math.max(0, p.hunger - dt * (night > .5 ? .55 : .34) * (warm ? .55 : 1));
     if (p.hunger <= 0) p.health -= dt * 4;
     else if (p.hunger > 65 && p.health < 100) p.health = Math.min(100, p.health + dt * .35);
     let dx = input.x || 0, dy = input.y || 0;
     const magnitude = Math.hypot(dx, dy);
-    if (magnitude) { state.fishing = null; state.resting = false;
+    if (magnitude) { state.fishing = null; state.resting = false; state.gardening = null;
       dx /= magnitude; dy /= magnitude;
       move(p, dx * 155 * dt, dy * 155 * dt);
       p.walk += dt * 11; if (dx) p.facing = Math.sign(dx);
     }
-    if (input.gather && atFishingSpot() && !state.fishing) interact();
-    if (input.gather && !atFishingSpot() && !nearestResource()) interact();
+    const atGarden = state.gardenBeds.some(b => distance(b, p) < 82);
+    if (input.gather && atGarden && !state.gardening) interact();
+    if (input.gather && !atGarden && atFishingSpot() && !state.fishing) interact();
+    if (input.gather && !atGarden && !atFishingSpot() && !nearestResource()) interact();
     if (state.resting) p.health = Math.min(100, p.health + dt * 6);
     if (state.fishing) {
       state.fishing.timer += dt;
@@ -165,7 +180,7 @@ export function createWorld(seed = 7) {
       }
     }
     state.target = nearestResource();
-    if (input.gather && state.target && !state.fishing) {
+    if (input.gather && state.target && !state.fishing && !atGarden) {
       state.progress += dt;
       const resource = state.target;
       resource.shake = .12;
