@@ -1,0 +1,76 @@
+import { STEP, ITEMS, RECIPES } from './config.js';
+import { createWorld } from './world.js';
+import { createInput } from './input.js';
+import { createRenderer, screenToWorld } from './render.js';
+import { stageShot } from './shots.js';
+
+const params = new URLSearchParams(location.search);
+const seed = Number.parseInt(params.get('seed') || '7', 10) || 7;
+const world = createWorld(seed);
+const canvas = document.getElementById('game');
+const renderer = createRenderer(canvas);
+const status = document.getElementById('status');
+let screen = 'title';
+
+if (params.has('shot')) {
+  const scene = stageShot(params.get('shot'), world);
+  screen = scene.screen;
+  renderer.draw(world.state, screen);
+  requestAnimationFrame(() => { renderer.draw(world.state, screen); window.__shotReady = true; });
+} else {
+  const input = createInput(canvas);
+  let last = performance.now(), accumulator = 0;
+  function start() { world.reset(); screen = 'play'; status.textContent = 'Survive Emberwild. Gather with E, build with B.'; }
+  function handleActions() {
+    for (const action of input.takeActions()) {
+      if (screen === 'title') { if (action.type === 'click' || action.code === 'Space' || action.code === 'Enter') start(); continue; }
+      if (screen === 'over') { if (action.code === 'KeyR' || action.code === 'Enter') start(); continue; }
+      if (action.code === 'Escape' && (world.state.placing || world.state.buildOpen)) { world.state.placing = null; world.state.buildOpen = false; continue; }
+      if (action.code === 'KeyP' || action.code === 'Escape') { screen = screen === 'paused' ? 'play' : 'paused'; continue; }
+      if (screen === 'paused') continue;
+      if (action.code === 'KeyB') { world.state.buildOpen = !world.state.buildOpen; world.state.placing = null; }
+      if (/^Digit[1-6]$/.test(action.code || '')) {
+        const index = Number(action.code.slice(-1)) - 1;
+        if (world.state.buildOpen && index < 3) world.chooseBuild(RECIPES[index].kind);
+        else { world.state.selected = index; world.eat(ITEMS[index]); }
+      }
+      if (action.type === 'click') {
+        const { x, y } = action;
+        if (y >= 614 && y <= 688 && x >= 380 && x < 902) {
+          const slot = Math.floor((x - 380) / 87);
+          if (slot < 6) { world.state.selected = slot; world.eat(ITEMS[slot]); }
+        } else if (x > 1090 && y > 627 && y < 686) { world.state.buildOpen = !world.state.buildOpen; world.state.placing = null; }
+        else if (world.state.buildOpen && x > 899 && x < 1233 && y >= 279 && y <= 540) {
+          const index = Math.floor((y - 279) / 92);
+          if (index < 3 && (y - 279) % 92 <= 77) world.chooseBuild(RECIPES[index].kind);
+        } else if (world.state.placing) {
+          const point = screenToWorld(x, y, world.state); world.place(point.x, point.y);
+        } else {
+          const point = screenToWorld(x, y, world.state);
+          const r = world.nearestResource();
+          if (r && Math.hypot(point.x - r.x, point.y - r.y) < 90) clickGather = .8;
+          else world.attack();
+        }
+      }
+    }
+  }
+  let clickGather = 0;
+  document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') screen = 'paused'; });
+  function frame(now) {
+    accumulator += Math.min(.15, (now - last) / 1000); last = now;
+    handleActions();
+    if (screen === 'play') {
+      world.state.pointer = screenToWorld(input.pointer.x, input.pointer.y, world.state);
+      while (accumulator >= STEP) {
+        const controls = input.direction();
+        controls.gather ||= clickGather > 0; clickGather -= STEP;
+        world.step(STEP, controls); accumulator -= STEP;
+        if (world.state.over) { screen = 'over'; status.textContent = 'Your journey ended. Press R to restart.'; break; }
+      }
+    } else accumulator = 0;
+    renderer.draw(world.state, screen);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+window.__emberwild = { world, get screen() { return screen; } };
