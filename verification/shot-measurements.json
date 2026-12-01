@@ -1,12 +1,12 @@
 [
   {
     "file": "screenshots/1-day.jpg",
-    "bytes": 214199,
+    "bytes": 213706,
     "dimensions": [
       1280,
       720
     ],
-    "sha256": "93426ed90d331a853e8dcbc2c727f957a4ca968f2211d6ff935ff776108d5d7d",
+    "sha256": "b8c7a2afa5e5acf30c7e931bef6e9be55df87bf18a3b11c357b37f7519f303d3",
     "bounds": {
       "tree": [
         350,
@@ -56,12 +56,12 @@
   },
   {
     "file": "screenshots/2-night.jpg",
-    "bytes": 186215,
+    "bytes": 185701,
     "dimensions": [
       1280,
       720
     ],
-    "sha256": "d7c6c0da2437fc2506be3be75c2eb72ee7d2f2f98050cfcf6ecc3a8936b3ad1a",
+    "sha256": "d5a74973c8b7469ff43f78b4a30a8180641b1b8dac0844a343d07fa332fd52d3",
     "bounds": {
       "tree": [
         282,
@@ -115,12 +115,12 @@
   },
   {
     "file": "screenshots/3-build.jpg",
-    "bytes": 168711,
+    "bytes": 168960,
     "dimensions": [
       1280,
       720
     ],
-    "sha256": "f57547721ec3ead8b9c17d0161cfa77c9885e03e988f53fba907071d94017d13",
+    "sha256": "ed9d7d79185ee8e62b10f3d27ff919b903d55bcdff8321342d5651c0d150bd1c",
     "bounds": {
       "hero": [
         831,
@@ -156,12 +156,12 @@
   },
   {
     "file": "screenshots/4-title.jpg",
-    "bytes": 174018,
+    "bytes": 174165,
     "dimensions": [
       1280,
       720
     ],
-    "sha256": "0555e6aa8239d556872745ec19140524b8675e6b78ea32a4671c8287352fb5c7",
+    "sha256": "8aa42a818ed6b629eaaa21ee786bc7a787416ca6472279679ff79437326e5685",
     "bounds": {
       "tree": [
         253,

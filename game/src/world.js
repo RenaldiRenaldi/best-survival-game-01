@@ -24,7 +24,7 @@ export function createWorld(seed = 7) {
       effects:[],fxSeed:seed+712,fxClock:0,events:[],eventSerial:0,feel:{shake:0,flash:0,banner:null},audioOn:false,
       stats:{deer:0,boar:0,wood:0,chops:0,fish:0,catches:0,roasted:0,monsters:0,streak:0,bestStreak:0},
       raining: false, won: false, footprints: [], footTimer: 0, wildlife:[['deer',1430,1170],['deer',1880,650],['deer',2150,750],['rabbit',1250,1140]].map(([kind,x,y],phase)=>({kind,x,y,homeX:x,homeY:y,health:4,facing:1,phase})), resources: [], decor: [], structures: settlement(), villagers:residents(), chief:{x:1080,y:1000,id:1,phase:0,health:30,chief:true},guard:{x:1360,y:828,cooldown:1,attack:0}, wolves: [], drops: [], particles: [],
-      fishing: null, fishFlash: 0, cooking: null, roastFish: 0, resting: false, score: 0, kills: 0, gathered: 0, selected: 5, target: null, progress: 0,
+      fishing: null, fishFlash: 0, cooking: null, roastFish: 0, resting: false, score: 0, kills: 0, gathered: 0, selected: 5, toolLabel:'', target: null, progress: 0,
       titleView: false, camera: null,
       fallenTree: { x:1810, y:1060 },
       buildOpen: false, placing: null, pointer: { x: HOME.x + 65, y: HOME.y + 45 },
@@ -118,7 +118,7 @@ export function createWorld(seed = 7) {
     if (rain !== state.raining) {
       state.raining = rain;
       signal(state,'rain');
-      toast(rain ? 'RAIN / Fires extinguished. Take cover in a village house.' : 'CLEARING / Press E near cold logs to relight your fire.');
+      toast(rain ? 'RAIN / Fires out. Shelter in a house.' : 'CLEAR / E near cold logs relights fire.');
     }
     if (rain) {
       for (const s of state.structures) if (s.kind === 'campfire') s.lit = false;
@@ -130,8 +130,8 @@ export function createWorld(seed = 7) {
     state.selected = ITEMS.indexOf(item);
     if (!['berries', 'meat', 'fish'].includes(item)) return false;
     const roasted = item === 'fish' && state.roastFish > 0, dried=item==='berries'&&state.driedBerries>0;
-    if (!roasted && !dried && state.inventory[item] < 1) { toast('No food in this slot. Gather berries with E.'); return false; }
-    if (state.player.hunger > 98 && state.player.health > state.player.maxHealth-2) { toast('You are already well fed.'); return false; }
+    if (!roasted && !dried && state.inventory[item] < 1) { toast('No food. E gathers berries.'); return false; }
+    if (state.player.hunger > 98 && state.player.health > state.player.maxHealth-2) { toast('Already well fed.'); return false; }
     if (roasted) state.roastFish--; else if(dried)state.driedBerries--;else state.inventory[item]--;
     signal(state,'eat');
     const hunger = roasted ? (state.job==='cook'?60:48) : dried?(state.job==='cook'?40:32):item === 'meat' ? 36 : item === 'fish' ? 30 : 18;
@@ -146,7 +146,7 @@ export function createWorld(seed = 7) {
     if(state.pendingDraft||state.over)return false;
     if(state.chief&&distance(state.player,state.chief)<75){toast('Chief: Protect 5 villagers; hunt 3 deer, 2 boars; slay the Alpha Wolf.');return true;}
     const repair=state.structures.find(w=>isWall(w)&&w.hp<w.maxHp&&distance(w,state.player)<100);
-    if(repair){if(state.inventory.wood>=2&&state.inventory.stone>=2){state.inventory.wood-=2;state.inventory.stone-=2;repair.hp=Math.min(repair.maxHp,repair.hp+35);signal(state,'build');toast('WALL REPAIRED / +35 HP · 2 wood + 2 stone');}else toast('REPAIR / Need 2 wood + 2 stone for +35 HP');return true;}
+    if(repair){if(state.inventory.wood>=2&&state.inventory.stone>=2){state.inventory.wood-=2;state.inventory.stone-=2;repair.hp=Math.min(repair.maxHp,repair.hp+35);signal(state,'build');toast('REPAIRED / +35 HP · 2 wood + 2 stone');}else toast('REPAIR / +35 HP costs 2 wood + 2 stone');return true;}
     if (underHouse()) {
       state.fishing=null;state.cooking=null;state.resting=true;
       toast('RESTING / Your shelter restores health.');return true;
@@ -158,19 +158,19 @@ export function createWorld(seed = 7) {
           if(withdraw){while(utility.storage[k]>0&&hasRoom(state)){utility.storage[k]--;state.inventory[k]++;moved++;}}
           else{utility.storage[k]=(utility.storage[k]??0)+state.inventory[k];moved+=state.inventory[k];state.inventory[k]=0;}
         }
-        toast(moved?`${withdraw?'WITHDREW':'STORED'} ${moved} supplies / E store · Shift+E withdraw`:'CHEST / E stores supplies · Shift+E withdraws');if(moved)signal(state,'gather');return true;
+        toast(moved?`${withdraw?'WITHDREW':'STORED'} ${moved} supplies / E store · Shift+E withdraw`:'CHEST / E store · Shift+E withdraw');if(moved)signal(state,'gather');return true;
       }
       if(utility.kind==='rack'){
         if(utility.ready&&hasRoom(state)){utility.ready=false;state.driedBerries++;toast('+1 Dried Berries / Press 3 for '+(state.job==='cook'?40:32)+' hunger.');signal(state,'gather');}
-        else if(!utility.ready&&!utility.timer&&state.inventory.berries>0){state.inventory.berries--;utility.timer=6;toast('DRYING / Return in six seconds.');signal(state,'build');}
+        else if(!utility.ready&&!utility.timer&&state.inventory.berries>0){state.inventory.berries--;utility.timer=6;toast('DRYING / Ready in 6s.');signal(state,'build');}
         else toast(utility.ready?'Pack full. Make room for dried food.':utility.timer?'Berries are drying.':'Bring a berry to dry.');return true;
       }
-      if(utility.kind==='snare'){if(utility.ready&&hasRoom(state)){utility.ready=false;state.inventory.meat++;signal(state,'gather');toast('+1 Meat / Snare reset.');}else toast('SNARE / Leave it near rabbit paths, away from your footsteps.');return true;}
+      if(utility.kind==='snare'){if(utility.ready&&hasRoom(state)){utility.ready=false;state.inventory.meat++;signal(state,'gather');toast('+1 Meat / Snare reset.');}else toast('SNARE / Set near rabbit paths; keep away.');return true;}
       if(utility.kind==='spike'){if(utility.charges<3&&state.inventory.wood>=2){state.inventory.wood-=2;utility.charges=3;signal(state,'build');toast('SPIKE TRAP / Three charges restored.');}else toast('SPIKE TRAP / 2 wood repairs three charges.');return true;}
     }
     const fire = nearbyFire();
     if (fire && !fireLit(fire)) {
-      if (state.raining) { toast('RAIN / Wet logs cannot burn. Shelter in a village house.'); return true; }
+      if (state.raining) { toast('RAIN / Wet logs cannot burn. Seek a house.'); return true; }
       fire.lit = true; toast('Fire relit. Warmth returns.'); return true;
     }
     if (fire && fireLit(fire) && state.inventory.fish > 0) {
@@ -193,7 +193,7 @@ export function createWorld(seed = 7) {
     if (!recipe) return false;
     if (!Object.entries(costs(state,recipe.cost)).every(([item, count]) => state.inventory[item] >= count)) { toast('Gather more supplies for ' + recipe.name + '.'); return false; }
     state.placing = kind; state.buildOpen = false;
-    toast('Choose clear ground nearby · click to build · Esc cancels');
+    toast('Clear ground nearby · click builds · Esc cancels');
     return true;
   }
   function canPlace(kind, x, y) {
@@ -208,7 +208,7 @@ export function createWorld(seed = 7) {
     if (!recipe) return false;
     const slot=kind==='concrete'?perimeter().find(p=>distance(p,{x,y})<40&&!state.structures.some(w=>w.kind==='concrete'&&distance(w,p)<5)):null;
     if(slot){x=slot.x;y=slot.y;}
-    if (!canPlace(kind, x, y)) { toast('Find clear ground within the dashed circle.'); return false; }
+    if (!canPlace(kind, x, y)) { toast('Clear ground inside dashed circle.'); return false; }
     if (!Object.entries(costs(state,recipe.cost)).every(([k, v]) => state.inventory[k] >= v)) return false;
     for (const [k, v] of Object.entries(costs(state,recipe.cost))) state.inventory[k] -= v;
     if (kind === 'torch') state.inventory.torch++;
@@ -279,7 +279,7 @@ export function createWorld(seed = 7) {
         state.drops.push({ kind: w.alpha?'pelt':'meat', count:state.job==='hunter'&&!w.alpha?2:1, x: w.x, y: w.y });
         if(w.alpha&&state.job==='hunter')state.drops.push({kind:'meat',count:1,x:w.x+12,y:w.y});
         if(w.alpha){state.alphaDefeated=true;banner(state,'ALPHA DEFEATED','Claim its pelt. Craft the Warm Cloak.');signal(state,'upgrade');}
-        toast(w.alpha?'Alpha Pelt dropped / Pick it up to craft the Warm Cloak.':'Wolf driven back. Collect its meat.');
+        toast(w.alpha?'Alpha Pelt dropped / Collect for Warm Cloak.':'Wolf repelled. Collect meat.');
       }
   }
   function spawnWolf(index) {

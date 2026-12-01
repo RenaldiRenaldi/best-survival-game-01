@@ -46,5 +46,6 @@ world.toast(name==='title'?'COOKING / Roast the catch over the fire.':'LAKE FISH
  }
  if(name!=='night')s.guard=null;
  if(name==='night'){const z=.57;s.camera={x:820+(s.player.x-1390)*.76*z,y:415+(s.player.y-964)*.57*z,zoom:z};}
+ s.selected=['night','forest'].includes(name)?-1:6;s.toolLabel=s.selected<0?'SWORD':name==='title'?'FISH SKEWER':'FISHING ROD';
  return {screen:name==='title'?'title':'play'};
 }
