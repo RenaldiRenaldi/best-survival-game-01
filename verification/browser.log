@@ -1,0 +1,56 @@
+Audio PCM and 12 synthesized event types: {
+  effects: 13,
+  notes: 3,
+  started: true,
+  context: 'running',
+  muted: false,
+  rms: 0.023291190805647663
+}
+Campfire preview, placement, rain extinguish, wet relight rejection and dry E relight: PASS
+Live minimap dot follows movement; Stone Wall crafted via CAMP UI; wolf blocked, wall damaged, HP shown, breach: PASS
+Movement, footprint, pause, mute, camp pages, tools, chest modifiers, both drafts: PASS
+All five hero cards, job keyboard/click, default Space, Demon bar/summon/slam/crown, both wins, defeat and restart: PASS
+Village: 6 wooden houses, live protected villagers/HUD, Concrete Wall via UI, E repair, player gate, villager death: PASS
+Replay day {
+  hp: 110,
+  monsters: [],
+  wolves: 0,
+  hero: 'warrior',
+  job: 'woodcutter',
+  raining: false,
+  stock: undefined
+}
+Replay night {
+  hp: 140,
+  monsters: [
+    'goblin',   'goblin',
+    'goblin',   'goblin',
+    'skeleton', 'skeleton',
+    'skeleton', 'slime',
+    'slime'
+  ],
+  wolves: 5,
+  hero: 'knight',
+  job: 'builder',
+  raining: true,
+  stock: undefined
+}
+Replay build {
+  hp: 110,
+  monsters: [],
+  wolves: 0,
+  hero: 'warrior',
+  job: 'woodcutter',
+  raining: false,
+  stock: 16
+}
+Replay title {
+  hp: 110,
+  monsters: [],
+  wolves: 0,
+  hero: 'warrior',
+  job: 'woodcutter',
+  raining: false,
+  stock: undefined
+}
+Browser errors: 0. All 4 final screenshots rendered.

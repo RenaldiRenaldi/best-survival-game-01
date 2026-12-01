@@ -1,0 +1,4 @@
+Fresh entrypoint, raw buildDossier, game and screenshot comparisons: PASS
+901a2462b500dba4f934a1444a9f11c2d89cd5176cd1d77c77220bdffb7d67e7  out/dossier.json
+901a2462b500dba4f934a1444a9f11c2d89cd5176cd1d77c77220bdffb7d67e7  /home/hatch/workspace/makefun/best-survival-game/repo/.village-check/final-1796130147/dossier.json
+901a2462b500dba4f934a1444a9f11c2d89cd5176cd1d77c77220bdffb7d67e7  /home/hatch/workspace/makefun/best-survival-game/repo/.village-check/final-1796130147/direct-dossier.json

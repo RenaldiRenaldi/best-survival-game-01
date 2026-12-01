@@ -7,10 +7,11 @@ export const WORLD = { width: 2400, height: 1800 };
 export const HOME = { x: 1200, y: 900 };
 export const ITEMS = ['wood', 'stone', 'berries', 'meat', 'torch', 'axe', 'fish'];
 export const RECIPES = [
-  { kind: 'tent', name: 'Tent', cost: { wood: 6, stone: 2 }, detail: 'Shelter & restorative rest' },
+  { kind: 'house', name: 'Wooden House', cost: { wood: 6, stone: 2 }, detail: 'Village shelter · E to rest' },
   { kind: 'campfire', name: 'Campfire', cost: { wood: 5, stone: 3 }, detail: 'Light, warmth & protection' },
   { kind: 'wall', name: 'Wooden Wall', cost: { wood: 4 }, detail: '30 HP · blocks the pack' },
   { kind: 'stonewall', name: 'Stone Wall', cost: { wood: 4, stone: 6 }, detail: '80 HP · reinforced stone' },
+  { kind: 'concrete', name: 'Concrete Wall', cost: { wood: 6, stone: 10 }, detail: '150 HP · strongest village defense' },
   { kind: 'torch', name: 'Torch', cost: { wood: 2 }, detail: 'Carry a little daylight' },
   { kind: 'snare', name: 'Snare Trap', cost: { wood: 3, stone: 1 }, detail: 'Catch rabbits · E to collect' },
   { kind: 'spike', name: 'Spike Trap', cost: { wood: 4, stone: 2 }, detail: '2 damage · 3 charges · repair' },

@@ -1,3 +1,4 @@
+import {insideVillage,settlement,residents,perimeter,atHouse,aliveVillagers} from './village.js';
 import { CYCLE, HOME, WORLD, RECIPES, ITEMS, clamp, distance, nightAmount } from './config.js';
 import { createRandom } from './random.js';
 import { signal, banner, stepFeel } from './feel.js';
@@ -18,7 +19,7 @@ export function createWorld(seed = 7) {
       seed, hero: 'warrior', job: 'woodcutter', time: 12, elapsed: 0, day: 1, player: { ...HOME, maxHealth:110, health: 110, hunger: 100, warmth: 100, facing: 1, walk: 0, hurt: 0, attack: 0, cooldown: 0 },
       inventory: { wood: 0, stone: 0, berries: 0, meat: 0, torch: 0, axe: 1, fish: 0,iron:0,pelt:0 },
       upgrades:{axe:0,hide:0,pockets:0,warm:0,fish:0,speed:0},tools:{stoneaxe:false,ironaxe:false,spear:false,cloak:false,lantern:false},
-      dawns:0,pendingDraft:null,questDone:Array(10).fill(false),craftTab:'camp',craftPage:0,alphaSpawned:false,alphaDefeated:false,
+      villageRewarded:false,dawns:0,pendingDraft:null,questDone:Array(10).fill(false),craftTab:'camp',craftPage:0,alphaSpawned:false,alphaDefeated:false,
       monsters:[],projectiles:[],blasts:[],demonSpawned:false,demonDefeated:false,crown:false,hordeNight:0,
       driedBerries:0,boars:[{x:1850,y:1280,homeX:1850,homeY:1280,health:5,bite:0,phase:0,facing:-1,mode:'roam',timer:0,vx:0,vy:0}],lightSafe:false,
       effects:[],fxSeed:seed+712,fxClock:0,events:[],eventSerial:0,feel:{shake:0,flash:0,banner:null},audioOn:false,
@@ -26,26 +27,26 @@ export function createWorld(seed = 7) {
       raining: false, won: false, footprints: [], footTimer: 0, wildlife: [
         {kind:'deer',x:1430,y:1170,homeX:1430,homeY:1170,facing:1,phase:0},
         {kind:'rabbit',x:1250,y:1140,homeX:1250,homeY:1140,facing:1,phase:2},
-      ], resources: [], decor: [], structures: [], wolves: [], drops: [], particles: [],
+      ], resources: [], decor: [], structures: settlement(), villagers:residents(), guard:{x:1360,y:828,cooldown:1,attack:0}, wolves: [], drops: [], particles: [],
       fishing: null, fishFlash: 0, cooking: null, roastFish: 0, resting: false, score: 0, kills: 0, gathered: 0, selected: 5, target: null, progress: 0,
       titleView: false, camera: null,
       fallenTree: { x:1810, y:1060 },
       buildOpen: false, placing: null, pointer: { x: HOME.x + 65, y: HOME.y + 45 },
-      toast: 'The wild is quiet. Gather before dusk.', toastLife: 5, spawnTimer: 0, nightIndex: -1, over: false,
+      toast: 'Protect the villagers. E repairs walls; the east gate opens for you.', toastLife: 5, spawnTimer: 0, nightIndex: -1, over: false,
       pond: { x: 1595, y: 930, rx: 166, ry: 136 },
     });
     // The starting grove is part of the generator: every seed has a fair first day.
     const starter = [
-      ['tree', 1080, 885], ['tree', 1110, 1035], ['rock', 1225, 1010],
-      ['bush', 1330, 875], ['tree', 1315, 715], ['rock', 995, 1030],
-      ['tree', 1000, 1098], ['tree', 1660, 1098], ['tree', 1000, 1200], ['tree', 1660, 1200],
+      ['tree',490,950],['tree',480,1260],['rock',1500,1190],
+      ['bush',1430,1280],['tree',1510,650],['rock',450,1080],
+      ['tree',420,1500],['tree',1930,1350],['tree',400,1400],['tree',1900,1500],
     ];
     for (const [kind, x, y] of starter) addResource(kind, x, y);
     // A recognizable ore vein makes the iron tier an exploration and mining goal.
-    addResource('iron',930,930);
+    addResource('iron',500,1140);
     for (let i = 0; i < 180; i++) {
       const x = 65 + random() * (WORLD.width - 130), y = 65 + random() * (WORLD.height - 130);
-      if (distance({ x, y }, HOME) < 340 || inPond(x, y, 60)) continue;
+      if (insideVillage({x,y},90) || distance({ x, y }, HOME) < 340 || inPond(x, y, 60)) continue;
       addResource(i % 8 < 5 ? 'tree' : i % 8 < 7 ? 'rock' : 'bush', x, y);
     }
     for (const a of state.wildlife) { freeAnimal(a); a.homeX=a.x; a.homeY=a.y; }
@@ -71,13 +72,13 @@ export function createWorld(seed = 7) {
     }
     return found;
   }
-  function blocked(x, y, radius = 15) {
+  function blocked(x, y, radius = 15, player=false) {
     if (x < 25 || y < 25 || x > WORLD.width - 25 || y > WORLD.height - 25 || inPond(x, y, radius)) return true;
     if (state.resources.some(r => r.stock > 0 && r.kind !== 'bush' && distance(r, {x,y}) < radius + (r.kind === 'tree' ? 19 : 29))) return true;
-    return !!wallAt(state.structures,x,y,radius);
+    return !!wallAt(state.structures,x,y,radius,player);
   }
   function animalBlocked(x,y,radius=10) {
-    return blocked(x,y,radius) || state.structures.some(s => s.kind === 'tent' && Math.abs(x-s.x)<100+radius && Math.abs(y-s.y)<60+radius);
+    return blocked(x,y,radius) || state.structures.some(s => s.kind === 'house' && Math.abs(x-s.x)<75+radius && Math.abs(y-s.y)<40+radius);
   }
   function freeAnimal(a) {
     if(!animalBlocked(a.x,a.y)) return;
@@ -93,8 +94,8 @@ export function createWorld(seed = 7) {
     const portable=state.tools.lantern?125:state.inventory.torch>0&&!state.raining?85:0;
     if(portable)depth=Math.max(depth,portable-distance(state.player,{x,y}));return depth;
   }
-  function move(entity, dx, dy, radius = 15, avoidTent = false, avoidLight=false) {
-    const solid = (x,y) => blocked(x,y,radius) || (avoidTent && state.structures.some(s => s.kind === 'tent' && Math.abs(x-s.x)<100+radius && Math.abs(y-s.y)<60+radius)) || (avoidLight&&lightDepth(x,y)>0&&lightDepth(x,y)>=lightDepth(entity.x,entity.y));
+  function move(entity, dx, dy, radius = 15, avoidHouse = false, avoidLight=false) {
+    const solid = (x,y) => blocked(x,y,radius,entity===state.player) || (avoidHouse && state.structures.some(s => s.kind === 'house' && Math.abs(x-s.x)<75+radius && Math.abs(y-s.y)<40+radius)) || (avoidLight&&lightDepth(x,y)>0&&lightDepth(x,y)>=lightDepth(entity.x,entity.y));
     const steps = Math.max(1, Math.ceil(Math.hypot(dx,dy)/8));
     for (let i=0;i<steps;i++) {
       if (!solid(entity.x + dx/steps, entity.y)) entity.x += dx/steps;
@@ -114,18 +115,16 @@ export function createWorld(seed = 7) {
     }
     return true;
   }
-  function underTent(entity = state.player) {
-    return state.structures.some(s => s.kind === 'tent' && Math.abs(entity.x-s.x)<100 && Math.abs(entity.y-s.y)<60);
-  }
+  function underHouse(entity = state.player) { return atHouse(state,entity); }
   function fireLit(fire) { return fire?.kind === 'campfire' && fire.lit === true && !state.raining; }
-  function isSheltered() { return underTent() || (!state.raining && state.structures.some(s => fireLit(s) && distance(s,state.player)<170)); }
+  function isSheltered() { return underHouse() || (!state.raining && state.structures.some(s => fireLit(s) && distance(s,state.player)<170)); }
   function updateWeather() {
     const phase = state.time % CYCLE;
     const rain = (phase >= 75 && phase < 101) || (state.elapsed >= 130 && state.elapsed < 157);
     if (rain !== state.raining) {
       state.raining = rain;
       signal(state,'rain');
-      toast(rain ? 'RAIN / Fires extinguished. Take cover under a tent.' : 'CLEARING / Press E near cold logs to relight your fire.');
+      toast(rain ? 'RAIN / Fires extinguished. Take cover in a village house.' : 'CLEARING / Press E near cold logs to relight your fire.');
     }
     if (rain) {
       for (const s of state.structures) if (s.kind === 'campfire') s.lit = false;
@@ -151,7 +150,9 @@ export function createWorld(seed = 7) {
   function nearbyFire() { return state.structures.find(s => s.kind === 'campfire' && distance(s, state.player) < 110); }
   function interact(withdraw=false) {
     if(state.pendingDraft||state.over)return false;
-    if (underTent()) {
+    const repair=state.structures.find(w=>isWall(w)&&w.hp<w.maxHp&&distance(w,state.player)<100);
+    if(repair){if(state.inventory.wood>=2&&state.inventory.stone>=2){state.inventory.wood-=2;state.inventory.stone-=2;repair.hp=Math.min(repair.maxHp,repair.hp+35);signal(state,'build');toast('WALL REPAIRED / +35 HP · 2 wood + 2 stone');}else toast('REPAIR / Need 2 wood + 2 stone for +35 HP');return true;}
+    if (underHouse()) {
       state.fishing=null;state.cooking=null;state.resting=true;
       toast('RESTING / Your shelter restores health.');return true;
     }
@@ -174,7 +175,7 @@ export function createWorld(seed = 7) {
     }
     const fire = nearbyFire();
     if (fire && !fireLit(fire)) {
-      if (state.raining) { toast('RAIN / Wet logs cannot burn. Shelter under the tent.'); return true; }
+      if (state.raining) { toast('RAIN / Wet logs cannot burn. Shelter in a village house.'); return true; }
       fire.lit = true; toast('Fire relit. Warmth returns.'); return true;
     }
     if (fire && fireLit(fire) && state.inventory.fish > 0) {
@@ -201,20 +202,23 @@ export function createWorld(seed = 7) {
     return true;
   }
   function canPlace(kind, x, y) {
+    if(kind==='concrete'&&perimeter().some(p=>distance(p,{x,y})<2&&!state.structures.some(w=>w.kind==='concrete'&&distance(w,p)<5)))return distance(state.player,{x,y})>65&&distance(state.player,{x,y})<180;
     return Number.isFinite(x) && Number.isFinite(y) && (!isWall({kind}) || distance(state.player,{x,y})>65) && distance(state.player, { x, y }) < 180 && !blocked(x, y, 24) &&
       !state.structures.some(s => distance(s, { x, y }) < (isWall({kind}) && isWall(s) ? 63 : 60)) &&
-      !state.resources.some(r => r.stock > 0 && distance(r, { x, y }) < (kind==='tent'?100:40));
+      !state.resources.some(r => r.stock > 0 && distance(r, { x, y }) < (kind==='house'?100:40));
   }
   function place(x, y) {
     if(state.pendingDraft||state.over)return false;
     const kind = state.placing, recipe = RECIPES.find(r => r.kind === kind);
     if (!recipe) return false;
+    const slot=kind==='concrete'?perimeter().find(p=>distance(p,{x,y})<40&&!state.structures.some(w=>w.kind==='concrete'&&distance(w,p)<5)):null;
+    if(slot){x=slot.x;y=slot.y;}
     if (!canPlace(kind, x, y)) { toast('Find clear ground within the dashed circle.'); return false; }
     if (!Object.entries(costs(state,recipe.cost)).every(([k, v]) => state.inventory[k] >= v)) return false;
     for (const [k, v] of Object.entries(costs(state,recipe.cost))) state.inventory[k] -= v;
     if (kind === 'torch') state.inventory.torch++;
     else if(kind==='lantern')state.tools.lantern=true;
-    else state.structures.push({ kind, x, y, builtAt: state.elapsed, ...(WALL_HP[kind]?{hp:WALL_HP[kind],maxHp:WALL_HP[kind]}:{}), ...(kind === 'campfire' ? {lit: !state.raining} : {}),...(kind==='chest'?{storage:{}}:{}),...(['snare','rack'].includes(kind)?{ready:false,timer:0}:{}),...(kind==='spike'?{charges:3,cooldown:0}:{}) });
+    else state.structures.push({ kind, x, y, builtAt: state.elapsed, ...(slot?{...slot,perimeter:true}:{}), ...(WALL_HP[kind]?{hp:WALL_HP[kind],maxHp:WALL_HP[kind]}:{}), ...(kind === 'campfire' ? {lit: !state.raining} : {}),...(kind==='chest'?{storage:{}}:{}),...(['snare','rack'].includes(kind)?{ready:false,timer:0}:{}),...(kind==='spike'?{charges:3,cooldown:0}:{}) });
     state.placing = null; state.score += 40;
     signal(state,'build',{x,y});
     if(WALL_HP[kind]){banner(state,'WALL RAISED','The pack must break it to reach you.');toast('Wall ring + lit campfire = safe camp.');}else toast('Built: ' + recipe.name);
@@ -242,7 +246,7 @@ export function createWorld(seed = 7) {
         state.stats.monsters++;state.score+=e.kind==='demon'?500:45;
         if(e.kind==='demon'){
           state.demonDefeated=true;state.crown=true;state.drops.push({kind:'crown',x:e.x,y:e.y});state.won=true;state.over=true;
-          banner(state,'DEMON KING SLAIN — TRUE VICTORY','The Demon Crown is yours.');signal(state,'upgrade');
+          villageReward();banner(state,'DEMON KING SLAIN — TRUE VICTORY',`${aliveVillagers(state)}/5 villagers survived · The Demon Crown is yours.`);signal(state,'upgrade');
           updateQuests(state,q=>signal(state,'quest'));
         }
       }
@@ -284,27 +288,27 @@ export function createWorld(seed = 7) {
   }
   function spawnWolf(index) {
     const angles = [-.85, .55, 1.4, 4.6, 2.4];
-    const p = state.player;
+    const p = {x:1020,y:1032};
     let a = angles[index % angles.length] + random() * .12, x, y;
     for (let tries = 0; tries < 32; tries++, a -= .24) {
-      x = clamp(p.x + Math.cos(a) * 360, 45, WORLD.width - 45);
-      y = clamp(p.y + Math.sin(a) * 330, 45, WORLD.height - 45);
-      if (!animalBlocked(x, y, 18)) break;
+      x = clamp(p.x + Math.cos(a) * 600, 45, WORLD.width - 45);
+      y = clamp(p.y + Math.sin(a) * 560, 45, WORLD.height - 45);
+      if (!animalBlocked(x, y, 18)&&!insideVillage({x,y},65)) break;
     }
-    if(animalBlocked(x,y,18)) return;
+    if(animalBlocked(x,y,18)||insideVillage({x,y},65)) return;
     state.wolves.push({ x, y, health: 3, bite: 0, hurt: 0, phase: random() * 6, facing: -1 });
   }
   // Horde ecology shares the wolves' collision and Last Light boundaries.
   const monsterRules={goblin:{hp:2,speed:70,damage:8},skeleton:{hp:3,speed:45,damage:10},slime:{hp:4,speed:30,damage:6},demon:{hp:30,speed:35,damage:25}};
-  function spawnMonster(kind,index=0,origin=state.player){
+  function spawnMonster(kind,index=0,origin={x:1020,y:1032}){
     const rule=monsterRules[kind];let x,y;
-    for(let t=0;t<40;t++){
-      const angle=([.1,.65,-.65,1.15,-1.15,.4,-.4,1.45,-1.45][index%9])+t*.27;
-      x=clamp(origin.x+Math.cos(angle)*(kind==='demon'?450:480),45,WORLD.width-45);
-      y=clamp(origin.y+Math.sin(angle)*320,45,WORLD.height-45);
-      if(!animalBlocked(x,y,18)&&lightDepth(x,y)<=0)break;
+    for(let t=0;t<128;t++){
+      const angle=([.1,.65,-.65,1.15,-1.15,.4,-.4,1.45,-1.45][index%9])+t*2.399963;
+      x=clamp(origin.x+Math.cos(angle)*(origin.kind?320:kind==='demon'?660:620),45,WORLD.width-45);
+      y=clamp(origin.y+Math.sin(angle)*(origin.kind?260:580),45,WORLD.height-45);
+      if(!animalBlocked(x,y,18)&&!insideVillage({x,y},65)&&lightDepth(x,y)<=0)break;
     }
-    if(animalBlocked(x,y,18))return;
+    if(animalBlocked(x,y,18)||insideVillage({x,y},65))return;
     state.monsters.push({kind,x,y,health:rule.hp,maxHealth:rule.hp,bite:0,hurt:0,phase:index,facing:-1,summon:20,slam:0,slamCooldown:3,slamPoint:null});
   }
   function spawnHorde(index){
@@ -313,28 +317,51 @@ export function createWorld(seed = 7) {
     types.forEach((kind,i)=>spawnMonster(kind,i));
     banner(state,'THE HORDE APPROACHES',`NIGHT ${index+1} · Goblins, skeletons${index>1?' and slimes':''} at the treeline`);
   }
+  function siegeTarget(e){
+    const living=(state.villagers||[]).filter(v=>v.health>0);
+    if(!living.length||distance(e,state.player)<180)return state.player;
+    return living.reduce((a,b)=>distance(e,a)<distance(e,b)?a:b);
+  }
+  function villageReward(){if(!state.villageRewarded){state.score+=aliveVillagers(state)*150;state.villageRewarded=true;}}
+  function stepVillage(dt,night){
+    for(const v of state.villagers){
+      if(v.health<=0)continue;v.hurt=Math.max(0,v.hurt-dt);v.phase+=dt*3;
+      const x=v.homeX+Math.sin(state.elapsed*.22+v.id)*30,y=v.homeY+Math.cos(state.elapsed*.27+v.id)*24;
+      move(v,(x-v.x)*dt*.6,(y-v.y)*dt*.6,10,true);
+      v.x=clamp(v.x,600,1300);v.y=clamp(v.y,650,1410);v.facing=x<v.x?-1:1;
+      const e=enemies().find(e=>distance(e,v)<44);
+      if(e&&v.hurt<=0){v.health=Math.max(0,v.health-10);v.hurt=1;signal(state,'bite',{x:v.x,y:v.y});float('VILLAGER −10',v.x,v.y-80,'#ffad9b');
+        if(v.health===0){state.score-=200;banner(state,'A VILLAGER HAS FALLEN',`${aliveVillagers(state)}/5 remain · Seal the breach!`);}}
+    }
+    const g=state.guard;if(!g)return;g.cooldown-=dt;g.attack=Math.max(0,g.attack-dt);
+    const post=state.structures.find(w=>w.kind==='concrete'&&Math.abs(w.x-g.x)<2&&Math.abs(w.y-g.y)<2);
+    if(!post||night<.25)return;
+    const target=enemies().filter(e=>!insideVillage(e)&&distance(e,g)<400).sort((a,b)=>distance(a,g)-distance(b,g))[0];
+    if(target&&g.cooldown<=0){const d=distance(g,target);g.facing=target.x<g.x?-1:1;g.attack=.4;g.cooldown=1.4;
+      state.projectiles.push({x:g.x,y:g.y,dx:(target.x-g.x)/d,dy:(target.y-g.y)/d,left:d+35,total:d+35,damage:1,guard:true});signal(state,'arrow');}
+  }
   function stepHorde(dt,night){
     if(state.elapsed>=330&&!state.demonSpawned){state.demonSpawned=true;spawnMonster('demon',3);banner(state,'RAJA IBLIS — THE DEMON KING','FINAL BOSS · Break his crown before the third dawn');signal(state,'alpha');}
     for(const arrow of state.projectiles){
       const step=Math.min(arrow.left,520*dt);arrow.x+=arrow.dx*step;arrow.y+=arrow.dy*step;arrow.left-=step;
       const victim=enemies().find(e=>distance(e,arrow)<24);
-      if(victim){damageEnemy(victim,arrow.damage,arrow.critical);arrow.left=0;}
+      if(victim){damageEnemy(victim,arrow.damage,arrow.critical);if(arrow.guard){state.particles.pop();float('ARROW −1',victim.x+35,victim.y-155,'#c5f3b7');}arrow.left=0;}
     }
     state.projectiles=state.projectiles.filter(a=>a.left>0);
     for(const blast of state.blasts)blast.life-=dt;state.blasts=state.blasts.filter(b=>b.life>0);
     // New summons start moving next tick; mutation cannot extend this iteration.
     for(const m of [...state.monsters]){
-      if(m.health<=0)continue;const r=monsterRules[m.kind],p=state.player,d=distance(m,p)||1;
+      if(m.health<=0)continue;const r=monsterRules[m.kind],p=siegeTarget(m),d=distance(m,p)||1;
       m.bite-=dt;m.hurt=Math.max(0,m.hurt-dt);m.phase+=dt*7;
       if(m.kind==='demon'){
         m.summon-=dt;m.slamCooldown-=dt;
         if(m.summon<=0){spawnMonster('goblin',state.stats.monsters+1,m);spawnMonster('goblin',state.stats.monsters+3,m);m.summon+=20;banner(state,'THE KING SUMMONS','Two goblins answer the crown.');}
         if(m.slam>0){
           m.slam=Math.max(0,m.slam-dt);
-          if(m.slam===0){state.blasts.push({...m.slamPoint,radius:120,life:.5,enemy:true});signal(state,'slam');if(distance(p,m.slamPoint)<120&&!underTent()&&lightDepth(p.x,p.y)<=0)hurtPlayer(15);m.slamPoint=null;m.slamCooldown=5;}
+          if(m.slam===0){state.blasts.push({...m.slamPoint,radius:120,life:.5,enemy:true});signal(state,'slam');if(distance(p,m.slamPoint)<120&&!underHouse()&&lightDepth(p.x,p.y)<=0)hurtPlayer(15);m.slamPoint=null;m.slamCooldown=5;}
           continue;
         }
-        if(d<120&&m.slamCooldown<=0&&!wallAt(state.structures,m.x+(p.x-m.x)/d*29,m.y+(p.y-m.y)/d*29,16)){m.slam=.7;m.slamPoint={x:m.x,y:m.y};continue;}
+        if(p===state.player&&d<120&&m.slamCooldown<=0&&!wallAt(state.structures,m.x+(p.x-m.x)/d*29,m.y+(p.y-m.y)/d*29,16)){m.slam=.7;m.slamPoint={x:m.x,y:m.y};continue;}
       }
       let angle=Math.atan2(p.y-m.y,p.x-m.x);if(night<.2&&m.kind!=='demon')angle+=Math.PI;
       if(attackWall(m,Math.cos(angle),Math.sin(angle),dt))continue;
@@ -344,7 +371,7 @@ export function createWorld(seed = 7) {
       }
       move(m,Math.cos(angle)*r.speed*dt,Math.sin(angle)*r.speed*dt,14,true,true);m.facing=Math.cos(angle)<0?-1:1;
       for(const trap of state.structures)if(trap.kind==='spike'&&trap.charges>0&&trap.cooldown<=0&&distance(m,trap)<45){trap.charges--;trap.cooldown=.9;damageEnemy(m,2);}
-      if(m.health>0&&distance(m,p)<38&&m.bite<=0&&p.hurt<=0&&!underTent()&&lightDepth(p.x,p.y)<=0){hurtPlayer(r.damage);m.bite=1.3;}
+      if(p===state.player&&m.health>0&&distance(m,p)<38&&m.bite<=0&&p.hurt<=0&&!underHouse()&&lightDepth(p.x,p.y)<=0){hurtPlayer(r.damage);m.bite=1.3;}
     }
     state.monsters=state.monsters.filter(m=>m.health>0&&(m.kind==='demon'||night>=.15||distance(m,state.player)<550));
     if(!state.monsters.length)state.hordeNight=0;
@@ -379,10 +406,10 @@ export function createWorld(seed = 7) {
     state.fishFlash = Math.max(0, state.fishFlash - dt);
     const warm = isSheltered();
     state.lightSafe=lightDepth(p.x,p.y)>0;
-    const chill=!underTent()&&!state.tools.cloak?((state.raining?2.4:0)+(night>.5&&!state.lightSafe?.7:0)):0;
+    const chill=!underHouse()&&!state.tools.cloak?((state.raining?2.4:0)+(night>.5&&!state.lightSafe?.7:0)):0;
     p.warmth = clamp(p.warmth + dt * (chill>0?-chill*Math.pow(.5,state.upgrades.warm)*hero(state).warmth:warm||state.tools.cloak?8:1.5), 0, 100);
-    if (!underTent() && p.warmth <= 0) p.health -= dt * 1.6;
-    if (state.resting && !underTent()) state.resting = false;
+    if (!underHouse() && p.warmth <= 0) p.health -= dt * 1.6;
+    if (state.resting && !underHouse()) state.resting = false;
     p.hunger = Math.max(0, p.hunger - dt * (night > .5 ? .55 : .34) * (warm ? .55 : 1));
     if (p.hunger <= 0) p.health -= dt * 4;
     else if (p.hunger > 65 && p.health < p.maxHealth) p.health = Math.min(p.maxHealth, p.health + dt * .35);
@@ -476,15 +503,15 @@ export function createWorld(seed = 7) {
     }
     for (const w of state.wolves) {
       w.bite -= dt; w.hurt = Math.max(0, w.hurt - dt);
-      const d = distance(w, p) || 1;
-      let vx = (p.x - w.x) / d, vy = (p.y - w.y) / d;
+      const target=siegeTarget(w),d=distance(w,target)||1;
+      let vx=(target.x-w.x)/d,vy=(target.y-w.y)/d;
       for (const fire of state.structures.filter(fireLit)) {
         const fd = distance(w, fire) || 1;
         if (fd < 155) { vx += (w.x - fire.x) / fd * 1.65; vy += (w.y - fire.y) / fd * 1.65; }
       }
       if (night < .25) { vx *= -1; vy *= -1; }
       if(attackWall(w,vx,vy,dt))continue;
-      // Look ahead around trunks and tent corners, including while retreating at dawn.
+      // Look ahead around trunks and house corners, including while retreating at dawn.
       const heading=Math.atan2(vy,vx),magnitude=Math.hypot(vx,vy);
       for(const offset of [0,.6,-.6,1.2,-1.2,1.57,-1.57,2.4,-2.4,Math.PI]){
         const a=heading+offset;
@@ -498,7 +525,7 @@ export function createWorld(seed = 7) {
       w.facing = vx < 0 ? -1 : 1; w.phase += dt * 9;
       for(const trap of state.structures)if(trap.kind==='spike'&&trap.charges>0&&trap.cooldown<=0&&distance(w,trap)<45){trap.charges--;trap.cooldown=.9;damageWolf(w,2,trap);}
       if(w.health<=0)continue;
-      if (!underTent() && d < 36 && w.bite <= 0 && p.hurt <= 0) {
+      if (target===p && !underHouse() && d < 36 && w.bite <= 0 && p.hurt <= 0) {
         hurtPlayer(w.alpha?20:12);w.bite=1.3;
       }
     }
@@ -511,7 +538,7 @@ export function createWorld(seed = 7) {
       if(boar.mode==='windup'&&boar.timer<=0){boar.mode='charge';boar.timer=.8;signal(state,'growl');}
       if(boar.mode==='charge'){
         const before={x:boar.x,y:boar.y};move(boar,boar.vx*280*dt,boar.vy*280*dt,15,true);
-        if(distance(boar,p)<42&&boar.bite<=0&&!underTent()){hurtPlayer(15);boar.bite=1.5;}
+        if(distance(boar,p)<42&&boar.bite<=0&&!underHouse()){hurtPlayer(15);boar.bite=1.5;}
         if(boar.timer<=0||distance(boar,before)<dt*10){boar.mode='stunned';boar.timer=1.1;}
       }else if(boar.mode==='roam'){
         const d=distance(boar,p);if(night<.3&&d<230&&d>45){boar.mode='windup';boar.timer=.7;boar.vx=(p.x-boar.x)/d;boar.vy=(p.y-boar.y)/d;banner(state,'BOAR CHARGE','Sidestep the warning. Strike after it rushes past.');}
@@ -524,7 +551,7 @@ export function createWorld(seed = 7) {
       if(drop.kind==='crown')return true;
       const amount=Math.min(drop.count||1,packCapacity(state)-packUsed(state));state.inventory[drop.kind]+=amount;drop.count=(drop.count||1)-amount;float(drop.kind==='pelt'?'+1 Alpha Pelt':'+'+amount+' Meat',p.x,p.y-170);signal(state,'gather');return drop.count>0;
     });
-    stepHorde(dt,night);
+    stepVillage(dt,night);stepHorde(dt,night);
     for (const a of state.wildlife) {
       if(a.caught){a.respawn-=dt;if(a.respawn<=0){a.caught=false;a.x=a.homeX;a.y=a.homeY;}else continue;}
       freeAnimal(a);
@@ -561,10 +588,10 @@ export function createWorld(seed = 7) {
     for (const particle of state.particles) { particle.life -= dt; particle.y -= dt * 19; }
     state.particles = state.particles.filter(part => part.life > 0);
     p.health = clamp(p.health, 0, p.maxHealth);
-    if (state.elapsed >= CYCLE*3 && p.health>0) { state.won=true; state.over=true; state.day=3; }
+    if (state.elapsed >= CYCLE*3 && p.health>0) { state.won=true; state.over=true; state.day=3;villageReward(); }
     if (p.health <= 0) { p.health = 0; state.over = true; }
     updateQuests(state,q=>{signal(state,'quest');toast('QUEST COMPLETE / '+q.name);});
   }
   reset();
-  return { state, reset, step, eat, attack, chooseBuild, canPlace, place, toast, nearestResource, blocked, interact, atFishingSpot, underTent, isSheltered, fireLit,craft,chooseUpgrade,lightDepth,chooseHero,chooseJob };
+  return { state, reset, step, eat, attack, chooseBuild, canPlace, place, toast, nearestResource, blocked, interact, atFishingSpot, underHouse, isSheltered, fireLit,craft,chooseUpgrade,lightDepth,chooseHero,chooseJob };
 }

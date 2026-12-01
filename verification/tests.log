@@ -1,0 +1,73 @@
+PASS Movement, collision, footprints and coordinate inverses
+PASS Gathering tiers and Sharper Axe compound: 1×, 1.5×, 2×, 3×
+PASS Dawn pauses world, drafts three unique deterministic choices, rejects invalid picks
+PASS All six upgrades are selectable once per draft and have distinct effects
+PASS Fish catching, faster Keen Eye, roast cooking and food consumption
+PASS Pack capacity prevents resource loss and Deep Pockets adds three usable slots
+PASS Tool crafting spends exact costs, enforces tiers and rejects duplicates
+PASS Iron nodes genuinely mine into inventory
+PASS Camp building validates house costs, clear placement and rejects incomplete concrete ring
+PASS Rain extinguishes fire; no warmth or relight until dry; explicit relight works
+PASS Warm Blood halves rain drain; Warm Cloak grants immunity
+PASS Wolf bite, Thick Hide reduction, hit flash, shake and damage events
+PASS Spear adds range and damage; boss drops pelt which crafts the rain-proof cloak
+PASS Alpha spawns once, only on night three, with 10 HP
+PASS Wildlife stays peaceful, wanders, flees and avoids obstacles
+PASS Quests persist through spending and only award once
+PASS Four wide replays show fishing, real defense combat, concrete building, cooking and protected residents
+PASS Three-day victory, two dawn drafts, final quest, loss and complete restart
+PASS All twelve camp recipes are buildable, spend their costs and initialize usable objects
+PASS Drying Rack loads a real berry, takes six seconds, yields 32-hunger food
+PASS Storage Chest deposits, respects pack limits and withdraws actual stored supplies
+PASS Snare catches a nearby rabbit and yields meat; wildlife can replenish
+PASS Spike Trap damages wolves, spends charges, credits kills and repairs for two wood
+PASS Last Light blocks wolf entry; rain kills exposed light, lantern remains safe
+PASS Daytime boar telegraphs, charges, damages and exposes a recovery window
+PASS Five wolf kills preserve combat stats; bite resets streak but preserves personal best
+PASS Archer: exact HP, damage, range, speed, chop and cooldown
+PASS Knight: exact HP, damage, range, speed, chop and cooldown
+PASS Wizard: exact HP, damage, range, speed, chop and cooldown
+PASS Warrior: exact HP, damage, range, speed, chop and cooldown
+PASS Assassin: exact HP, damage, range, speed, chop and cooldown
+PASS Selection defaults, hero/job validation and full reset are stable
+PASS Archer launches an actual arrow that deals 2 damage at 200 reach
+PASS Wizard hits all enemies within 120 of an aimed target, with half warmth drain
+PASS Knight armor stacks with Thick Hide and emits a visible shield flash
+PASS Assassin critical strikes use seeded 25% rolls and show CRIT −3
+PASS Spear adds exactly +1 damage and maximum 150 reach to every hero
+PASS Woodcutter stacks with Sharper Axe and awards the fifth chop extra wood
+PASS Fisher gets 0.6 bite time and a real extra fish on every third catch
+PASS Hunter multiplies hero damage and drops two actual meat from wolves and boars
+PASS Cook roasts in 2 seconds, restores 60 hunger; dried food restores 40
+PASS Builder discounts actual placements with ceil and minimum one
+PASS Blacksmith discounts tool costs and multiplies iron mining speed by 1.5
+PASS Night two horde has four goblins, two skeletons and the wolf pack
+PASS Night three grows to four goblins, three skeletons, two slimes plus Alpha
+PASS Monsters have exact HP/contact damage and respect Last Light
+PASS Demon King spawns once at 330 elapsed with 30 HP and name banner
+PASS Demon summons exactly two goblins after a 20-second interval
+PASS Demon telegraphs a 0.7 second slam for 15 damage, and it can be dodged
+PASS Demon contact deals 25 damage; death awards crown and immediate true victory
+PASS Survive victory does not award a crown; all ten quests are independent
+PASS Live map puts player, camp and enemies in their true world quadrants
+PASS Map fire marker is orange only when lit and dry
+PASS Wooden wall really blocks movement and the player cannot walk through either tier
+PASS Every enemy type stops to attack a wall, about once each second
+PASS A blocking wall stops the Demon from initiating a slam through it
+PASS A breached wall is removed at zero HP, emits rubble and sound, then enemies advance
+PASS Stone walls spend stone, start at 80 HP versus wood 30; extra tiers do not replace the concrete perimeter
+PASS Settlement starts with six varied wooden houses, fifty concrete segments, five residents and a staffed wall
+PASS Concrete is strongest, costs more of both materials, blocks all four complete perimeter sides
+PASS The east gate admits only the hero; enemies must destroy its 150 HP
+PASS E repairs the nearest damaged wall for exactly two wood and two stone; insufficient supplies do not repair
+PASS Concrete recipe snaps back into a missing corner slot and restores the full ring
+PASS Village houses provide actual rain cover and E-rest healing
+PASS All five villagers move on their routines, stay inside the ring, and remain peaceful
+PASS Every natural wave, both bosses and Demon summons spawn strictly outside the settlement
+PASS Monsters attack a real concrete segment before breaching and hurting a resident
+PASS Protection quest stays live until victory; survivor bonuses and death penalties affect the outcome and reset
+PASS Wall archer launches real elevated arrows, damages outside enemies, and loses its position on a breach
+PASS All hostile types attack and are blocked by concrete, including a charging boar and Demon
+PASS Concrete perimeter has no collision gaps between segments or at corners, and rebuilt gate preserves its orientation
+
+71 system tests passed.

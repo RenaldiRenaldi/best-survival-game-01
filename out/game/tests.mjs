@@ -2,7 +2,10 @@ import {MAP,mapPoint,fireColor} from './src/minimap.js';
 import {WALL_HP,wallAt} from './src/defense.js';
 // Run: node game/tests.mjs. Fixtures isolate rules; replays use real input and costs.
 import assert from 'node:assert/strict';
-import {createWorld} from './src/world.js';
+import {createWorld as villageWorld} from './src/world.js';
+import {insideVillage,perimeter,aliveVillagers,atHouse} from './src/village.js';
+// Legacy rule fixtures isolate each mechanic from the new prebuilt settlement.
+function createWorld(){const w=villageWorld(),reset=w.reset;const clear=()=>{reset();w.state.structures=[];w.state.villagers=[];w.state.guard=null;};clear();w.reset=clear;return w;}
 import {stageShot} from './src/shots.js';
 import {RECIPES,STEP,distance} from './src/config.js';
 import {UPGRADES,dawnChoices,gatherSpeed,packCapacity,packUsed} from './src/progression.js';
@@ -12,12 +15,12 @@ import {questRows,wallRing} from './src/quests.js';
 let passed=0;
 function test(name,fn){fn();passed++;console.log('PASS',name);}
 function tick(w,seconds,input={}){for(let i=0;i<Math.ceil(seconds/STEP);i++)w.step(STEP,input);}
-function atTree(w){Object.assign(w.state.player,{x:1168,y:1048});}
+function atTree(w){Object.assign(w.state.player,{x:w.state.resources[1].x+58,y:w.state.resources[1].y+13});}
 function wolf(x,y,alpha=false){return {x,y,alpha,health:alpha?10:3,bite:0,hurt:0,phase:0,facing:-1};}
 
 test('Movement, collision, footprints and coordinate inverses',()=>{
  const w=createWorld(),s=w.state,x=s.player.x;tick(w,.2,{x:1});assert(s.player.x>x);assert(s.footprints.length);
- assert(w.blocked(1080,885));assert(w.blocked(1595,930));assert(w.blocked(-5,10));
+ assert(w.blocked(s.resources[0].x,s.resources[0].y));assert(w.blocked(1595,930));assert(w.blocked(-5,10));
  for(const camera of [null,{x:415,y:555,zoom:.7}]){s.camera=camera;const p=worldToScreen(1110,1035,s);assert(distance(screenToWorld(p.x,p.y,s),{x:1110,y:1035})<1e-9);}
 });
 test('Gathering tiers and Sharper Axe compound: 1×, 1.5×, 2×, 3×',()=>{
@@ -53,10 +56,10 @@ test('Tool crafting spends exact costs, enforces tiers and rejects duplicates',(
 test('Iron nodes genuinely mine into inventory',()=>{
  const w=createWorld(),s=w.state,ore=s.resources.find(r=>r.kind==='iron');Object.assign(s.player,{x:ore.x+54,y:ore.y+14});tick(w,.8,{gather:true});assert.equal(s.inventory.iron,1);assert.equal(s.target.kind,'iron');
 });
-test('Camp building checks costs and placement; four cardinal walls form a ring',()=>{
- const w=createWorld(),s=w.state;s.resources=[];Object.assign(s.inventory,{wood:40,stone:20});assert(w.chooseBuild('tent'));assert(w.place(1200,900));
+test('Camp building validates house costs, clear placement and rejects incomplete concrete ring',()=>{
+ const w=createWorld(),s=w.state;s.resources=[];Object.assign(s.inventory,{wood:40,stone:20});assert(w.chooseBuild('house'));assert(w.place(1200,900));
  for(const [x,y]of [[1200,760],[1340,900],[1200,1040],[1060,900]]){assert(w.chooseBuild('wall'));assert(w.place(x,y));}
- assert.equal(wallRing(s),4);w.step(STEP);assert(s.questDone[6]);assert(!w.canPlace('wall',1200,900));assert(!w.canPlace('campfire',2300,1700));assert(!w.chooseBuild('unknown'));
+ assert.equal(wallRing(s),0);w.step(STEP);assert(!s.questDone[6]);assert(!w.canPlace('wall',1200,900));assert(!w.canPlace('campfire',2300,1700));assert(!w.chooseBuild('unknown'));
 });
 test('Rain extinguishes fire; no warmth or relight until dry; explicit relight works',()=>{
  const w=createWorld(),s=w.state;Object.assign(s.player,{x:1360,y:930});s.structures.push({kind:'campfire',x:1280,y:950,lit:true});s.time=75;w.step(STEP);assert(s.raining);assert(!s.structures[0].lit);assert(!w.fireLit(s.structures[0]));assert(!w.isSheltered());w.interact();assert(!s.structures[0].lit);
@@ -83,17 +86,19 @@ test('Wildlife stays peaceful, wanders, flees and avoids obstacles',()=>{
 test('Quests persist through spending and only award once',()=>{
  const w=createWorld();stageShot('day',w);const s=w.state;assert(s.questDone[0]&&s.questDone[1]&&s.questDone[2]);s.inventory.wood=0;const score=s.score;tick(w,.1);assert(s.questDone[0]);assert.equal(s.score,score);assert.equal(questRows(s).length,10);
 });
-test('All four real-input replays; night axe targets intact left tree, never the pack',()=>{
- for(const name of ['day','night','build','title']){const w=createWorld();stageShot(name,w);const s=w.state;assert(!s.over);if(name==='night'){assert.equal(s.target.id,1);assert.equal(s.target.stock,23);assert.equal(s.player.attack,0);assert.equal(s.kills,0);assert(s.wolves.some(w=>w.alpha));assert(s.wolves.every(w=>w.health===(w.alpha?10:3)));assert(s.raining);assert(s.footprints.length);assert(!s.structures.find(s=>s.kind==='campfire').lit);const trunk=worldToScreen(s.target.x,s.target.y,s);assert(trunk.y-424*s.camera.zoom>122);assert(distance(trunk,worldToScreen(s.fallenTree.x,s.fallenTree.y,s))>350);}else if(name==='day')assert(s.fishing);else if(name==='build'){assert(s.buildOpen&&s.tools.stoneaxe);assert.equal(wallRing(s),4);assert.equal(s.structures.filter(w=>WALL_HP[w.kind]).length,4);} else assert(s.cooking);}
+test('Four wide replays show fishing, real defense combat, concrete building, cooking and protected residents',()=>{
+ for(const name of ['day','night','build','title']){const w=villageWorld();stageShot(name,w);const s=w.state;assert(!s.over);assert.equal(aliveVillagers(s),5);assert.equal(s.structures.filter(s=>s.kind==='house').length,6);assert.equal(wallRing(s),50);
+ if(name==='night'){assert(s.raining&&!s.structures.find(s=>s.kind==='campfire').lit);assert(s.player.attack>0);assert(s.projectiles.some(a=>a.guard));assert(s.particles.some(p=>p.text==='ARROW −1'));assert(s.wolves.some(w=>w.alpha));assert([...s.wolves,...s.monsters].every(e=>!insideVillage(e)));assert(s.villagers.every(insideVillage));assert(!s.progress);}
+ else if(name==='day')assert(s.fishing);else if(name==='build'){assert(s.buildOpen&&s.tools.stoneaxe);assert.equal(s.craftPage,1);assert(s.structures.some(w=>w.kind==='concrete'&&!w.perimeter));}else assert(s.cooking);}
 });
 test('Three-day victory, two dawn drafts, final quest, loss and complete restart',()=>{
- const w=createWorld(),s=w.state;s.resources=[];s.structures.push({kind:'tent',x:s.player.x,y:s.player.y});let drafts=0;
+ const w=createWorld(),s=w.state;s.resources=[];s.structures.push({kind:'house',x:s.player.x,y:s.player.y});let drafts=0;
  for(let i=0;i<23000&&!s.over;i++){if(s.pendingDraft){w.chooseUpgrade(0);drafts++;}w.step(STEP);}
  assert(s.won&&s.over);assert.equal(drafts,2);assert(s.questDone[4]&&s.questDone[7]);w.reset();assert(!s.over&&!s.won&&!s.pendingDraft);assert.equal(s.player.health,110);assert.equal(s.effects.length,0);assert(s.questDone.every(x=>!x));
  s.player.health=1;s.player.hunger=0;tick(w,1);assert(s.over&&!s.won);w.reset();assert.equal(s.player.health,110);
 });
-test('All eleven camp recipes are buildable, spend their costs and initialize usable objects',()=>{
- for(const kind of ['tent','campfire','wall','stonewall','torch','snare','spike','rack','chest','lantern','workbench']){
+test('All twelve camp recipes are buildable, spend their costs and initialize usable objects',()=>{
+ for(const kind of ['house','campfire','wall','stonewall','concrete','torch','snare','spike','rack','chest','lantern','workbench']){
   const w=createWorld(),s=w.state;s.resources=[];Object.assign(s.inventory,{wood:50,stone:50,iron:5});assert(w.chooseBuild(kind));assert(w.place(1300,900));
   assert(s.inventory.wood<50);if(kind==='torch')assert.equal(s.inventory.torch,1);else if(kind==='lantern')assert(s.tools.lantern);else assert(s.structures.some(x=>x.kind===kind));
  }
@@ -117,10 +122,10 @@ test('Last Light blocks wolf entry; rain kills exposed light, lantern remains sa
 test('Daytime boar telegraphs, charges, damages and exposes a recovery window',()=>{
  const w=createWorld(),s=w.state;s.resources=[];const b=s.boars[0];Object.assign(b,{x:1370,y:900});w.step(STEP);assert.equal(b.mode,'windup');assert(s.feel.banner.title.includes('BOAR'));tick(w,.72);assert.equal(b.mode,'charge');tick(w,.8);assert(s.player.health<110);assert.equal(b.mode,'stunned');s.tools.spear=true;Object.assign(b,{x:s.player.x+80,y:s.player.y,health:2});s.player.cooldown=0;w.attack();assert.equal(s.boars.length,0);assert(s.drops.some(d=>d.kind==='meat'));assert.equal(s.kills,0);
 });
-test('Five wolf kills complete the quest; bite resets streak but preserves personal best',()=>{
+test('Five wolf kills preserve combat stats; bite resets streak but preserves personal best',()=>{
  const w=createWorld(),s=w.state;s.tools.spear=true;
  for(let i=0;i<5;i++){s.wolves=[wolf(s.player.x+70,s.player.y)];while(s.wolves.length){s.wolves[0].x=s.player.x+70;s.player.cooldown=0;w.attack();}}
- w.step(STEP);assert.equal(s.kills,5);assert(s.questDone[5]);assert.equal(s.stats.bestStreak,5);s.wolves=[wolf(s.player.x+20,s.player.y)];w.step(STEP);assert.equal(s.stats.streak,0);assert.equal(s.stats.bestStreak,5);
+ w.step(STEP);assert.equal(s.kills,5);assert(!s.questDone[5]);assert.equal(s.stats.bestStreak,5);s.wolves=[wolf(s.player.x+20,s.player.y)];w.step(STEP);assert.equal(s.stats.streak,0);assert.equal(s.stats.bestStreak,5);
 });
 // Hero/job regression cases use real simulation inputs and numeric outcomes.
 for(const h of HEROES)test(`${h.name}: exact HP, damage, range, speed, chop and cooldown`,()=>{
@@ -163,7 +168,7 @@ test('Cook roasts in 2 seconds, restores 60 hunger; dried food restores 40',()=>
  const w=createWorld(),s=w.state;w.chooseJob('cook');s.resources=[];s.structures=[{kind:'campfire',x:s.player.x+60,y:s.player.y,lit:true}];s.inventory.fish=1;w.interact();tick(w,1.9);assert.equal(s.roastFish,0);tick(w,.12);assert.equal(s.roastFish,1);s.player.hunger=20;w.eat('fish');assert.equal(s.player.hunger,80);s.driedBerries=1;s.player.hunger=20;w.eat('berries');assert.equal(s.player.hunger,60);
 });
 test('Builder discounts actual placements with ceil and minimum one',()=>{
- const w=createWorld(),s=w.state;w.chooseJob('builder');s.resources=[];Object.assign(s.inventory,{wood:10,stone:10});assert.deepEqual(costs(s,{wood:6,stone:2}),{wood:5,stone:2});w.chooseBuild('tent');assert(w.place(1250,900));assert.equal(s.inventory.wood,5);assert.equal(s.inventory.stone,8);assert.deepEqual(costs(s,{iron:1}),{iron:1});
+ const w=createWorld(),s=w.state;w.chooseJob('builder');s.resources=[];Object.assign(s.inventory,{wood:10,stone:10});assert.deepEqual(costs(s,{wood:6,stone:2}),{wood:5,stone:2});w.chooseBuild('house');assert(w.place(1250,900));assert.equal(s.inventory.wood,5);assert.equal(s.inventory.stone,8);assert.deepEqual(costs(s,{iron:1}),{iron:1});
 });
 test('Blacksmith discounts tool costs and multiplies iron mining speed by 1.5',()=>{
  const w=createWorld(),s=w.state;w.chooseJob('blacksmith');Object.assign(s.inventory,{wood:10,stone:10});assert(w.craft('stoneaxe'));assert.equal(s.inventory.wood,7);assert.equal(s.inventory.stone,7);assert.equal(gatherSpeed(s,'iron'),2.25);assert.equal(gatherSpeed(s,'rock'),1.5);
@@ -185,7 +190,7 @@ test('Demon King spawns once at 330 elapsed with 30 HP and name banner',()=>{
  const w=finalBoss(),s=w.state,b=s.monsters.find(m=>m.kind==='demon');assert(b);assert.equal(b.health,30);assert(s.feel.banner.title.includes('RAJA IBLIS'));tick(w,.1);assert.equal(s.monsters.filter(m=>m.kind==='demon').length,1);
 });
 test('Demon summons exactly two goblins after a 20-second interval',()=>{
- const w=finalBoss(),s=w.state;s.structures=[{kind:'tent',x:s.player.x,y:s.player.y}];tick(w,19.8);assert.equal(s.monsters.filter(m=>m.kind==='goblin').length,0);tick(w,.3);assert.equal(s.monsters.filter(m=>m.kind==='goblin').length,2);
+ const w=finalBoss(),s=w.state;s.structures=[{kind:'house',x:s.player.x,y:s.player.y}];tick(w,19.8);assert.equal(s.monsters.filter(m=>m.kind==='goblin').length,0);tick(w,.3);assert.equal(s.monsters.filter(m=>m.kind==='goblin').length,2);
 });
 test('Demon telegraphs a 0.7 second slam for 15 damage, and it can be dodged',()=>{
  for(const dodge of [false,true]){const w=finalBoss(),s=w.state,b=s.monsters[0];s.player.hunger=50;Object.assign(b,{x:s.player.x+95,y:s.player.y,slamCooldown:0,bite:10});w.step(STEP);assert(b.slamPoint);assert.equal(b.slam,.7);const hp=s.player.health;tick(w,.5);assert.equal(s.player.health,hp);if(dodge)s.player.y+=180;tick(w,.22);assert.equal(s.player.health,dodge?hp:hp-15);assert(s.blasts.some(b=>b.enemy));}
@@ -195,7 +200,7 @@ test('Demon contact deals 25 damage; death awards crown and immediate true victo
  let attacks=0;while(!s.over&&attacks++<30){Object.assign(b,{x:s.player.x+70,y:s.player.y});s.player.cooldown=0;w.attack();}assert(s.demonDefeated&&s.crown&&s.won&&s.over);assert(s.elapsed<360);assert(s.drops.some(d=>d.kind==='crown'));assert(s.questDone[9]);assert(!s.questDone[7]);
 });
 test('Survive victory does not award a crown; all ten quests are independent',()=>{
- const w=createWorld(),s=w.state;s.resources=[];s.elapsed=359.98;s.time=371.98;s.day=3;s.nightIndex=2;s.structures=[{kind:'tent',x:s.player.x,y:s.player.y}];tick(w,.05);assert(s.over&&s.won&&!s.crown&&!s.demonDefeated);assert(s.questDone[7]);assert(!s.questDone[9]);assert.equal(questRows(s).length,10);s.alphaDefeated=true;s.over=false;w.step(STEP);assert(s.questDone[8]);
+ const w=createWorld(),s=w.state;s.resources=[];s.elapsed=359.98;s.time=371.98;s.day=3;s.nightIndex=2;s.structures=[{kind:'house',x:s.player.x,y:s.player.y}];tick(w,.05);assert(s.over&&s.won&&!s.crown&&!s.demonDefeated);assert(s.questDone[7]);assert(!s.questDone[9]);assert.equal(questRows(s).length,10);s.alphaDefeated=true;s.over=false;w.step(STEP);assert(s.questDone[8]);
 });
 test('Live map puts player, camp and enemies in their true world quadrants',()=>{
  const box={x:0,y:0,width:240,height:180};
@@ -226,10 +231,51 @@ test('A blocking wall stops the Demon from initiating a slam through it',()=>{
 test('A breached wall is removed at zero HP, emits rubble and sound, then enemies advance',()=>{
  const w=siege('wolf',1),s=w.state,e=s.wolves[0];w.step(STEP);assert.equal(s.structures.length,0);assert(s.events.some(e=>e.type==='wallbreak'));assert(s.effects.some(e=>e.kind==='rubble'));tick(w,.8);assert(e.x<1350);assert(!wallAt(s.structures,1300,900));
 });
-test('Stone walls spend stone, start at 80 HP versus wood 30, and both form a ring',()=>{
- assert.equal(WALL_HP.wall,30);assert.equal(WALL_HP.stonewall,80);assert.equal(RECIPES.length,11);assert.deepEqual(RECIPES.find(r=>r.kind==='stonewall').cost,{wood:4,stone:6});
- const w=createWorld(),s=w.state;s.resources=[];Object.assign(s.inventory,{wood:40,stone:30});w.chooseBuild('tent');assert(w.place(1200,900));
+test('Stone walls spend stone, start at 80 HP versus wood 30; extra tiers do not replace the concrete perimeter',()=>{
+ assert.equal(WALL_HP.wall,30);assert.equal(WALL_HP.stonewall,80);assert.equal(RECIPES.length,12);assert.deepEqual(RECIPES.find(r=>r.kind==='stonewall').cost,{wood:4,stone:6});
+ const w=createWorld(),s=w.state;s.resources=[];Object.assign(s.inventory,{wood:40,stone:30});w.chooseBuild('house');assert(w.place(1200,900));
  for(const [i,[x,y]]of [[1200,760],[1340,900],[1200,1040],[1060,900]].entries()){const kind=i%2?'stonewall':'wall';const wood=s.inventory.wood,stone=s.inventory.stone;assert(w.chooseBuild(kind));assert(w.place(x,y));const wall=s.structures.at(-1);assert.equal(wall.hp,WALL_HP[kind]);assert.equal(wall.maxHp,wall.hp);assert.equal(s.inventory.wood,wood-4);assert.equal(s.inventory.stone,stone-(i%2?6:0));}
- assert.equal(wallRing(s),4);w.step(STEP);assert(s.questDone[6]);
+ assert.equal(wallRing(s),0);w.step(STEP);assert(!s.questDone[6]);
+});
+test('Settlement starts with six varied wooden houses, fifty concrete segments, five residents and a staffed wall',()=>{
+ const w=villageWorld(),s=w.state;assert.equal(s.structures.filter(h=>h.kind==='house').length,6);assert.equal(new Set(s.structures.filter(h=>h.kind==='house').map(h=>h.variant)).size,6);assert.equal(wallRing(s),50);assert.equal(aliveVillagers(s),5);assert(s.villagers.every(v=>insideVillage(v)));assert(s.structures.filter(w=>w.kind==='concrete').every(w=>w.hp===150&&w.maxHp===150));assert(s.structures.some(w=>w.x===s.guard.x&&w.y===s.guard.y));assert.equal(s.structures.filter(w=>w.gate).length,1);
+});
+test('Concrete is strongest, costs more of both materials, blocks all four complete perimeter sides',()=>{
+ assert(WALL_HP.concrete>WALL_HP.stonewall);const cost=RECIPES.find(r=>r.kind==='concrete').cost;assert.deepEqual(cost,{wood:6,stone:10});
+ const w=villageWorld(),s=w.state;for(const p of perimeter())assert(wallAt(s.structures,p.x,p.y,0));assert.equal(wallRing(s),50);s.structures=s.structures.filter(w=>!(w.kind==='concrete'&&w.x===578&&w.y===590));assert.equal(wallRing(s),49);
+});
+test('The east gate admits only the hero; enemies must destroy its 150 HP',()=>{
+ const w=villageWorld(),s=w.state;s.resources=[];s.guard=null;s.boars=[];Object.assign(s.player,{x:1280,y:964});tick(w,1,{x:1});assert(s.player.x>1395);Object.assign(s.player,{x:1280,y:964});s.time=74;s.nightIndex=0;s.wolves=[wolf(1415,964)];const gate=s.structures.find(w=>w.gate);tick(w,1.1);assert(s.wolves[0].x>=1393);assert.equal(gate.hp,148);assert.equal(s.player.health,110);
+});
+test('E repairs the nearest damaged wall for exactly two wood and two stone; insufficient supplies do not repair',()=>{
+ const w=villageWorld(),s=w.state;const gate=s.structures.find(w=>w.gate);Object.assign(s.player,{x:1290,y:964});gate.hp=60;Object.assign(s.inventory,{wood:4,stone:4});assert(w.interact());assert.equal(gate.hp,95);assert.deepEqual([s.inventory.wood,s.inventory.stone],[2,2]);w.interact();assert.equal(gate.hp,130);w.interact();assert.equal(gate.hp,130);Object.assign(s.inventory,{wood:2,stone:2});w.interact();assert.equal(gate.hp,150);assert.equal(s.inventory.stone,0);
+});
+test('Concrete recipe snaps back into a missing corner slot and restores the full ring',()=>{
+ const w=villageWorld(),s=w.state;s.resources=[];s.structures=s.structures.filter(w=>!(w.x===578&&w.y===590));Object.assign(s.player,{x:620,y:700});Object.assign(s.inventory,{wood:6,stone:10});assert(w.chooseBuild('concrete'));assert(w.place(580,593));assert.equal(wallRing(s),50);assert.equal(s.inventory.wood,0);assert.equal(s.inventory.stone,0);assert.equal(s.structures.at(-1).hp,150);
+});
+test('Village houses provide actual rain cover and E-rest healing',()=>{
+ const w=villageWorld(),s=w.state;Object.assign(s.player,{x:870,y:865,health:50,hunger:50,warmth:50});s.time=75;assert(w.underHouse());assert(w.interact());tick(w,1);assert(s.resting);assert(s.player.health>55.9);assert(s.player.warmth>50);assert(w.isSheltered());
+});
+test('All five villagers move on their routines, stay inside the ring, and remain peaceful',()=>{
+ const w=villageWorld(),s=w.state;const start=s.villagers.map(v=>({...v}));for(let i=0;i<3600;i++){s.time=12;w.step(STEP);assert(s.villagers.every(v=>insideVillage(v)));}assert(s.villagers.every((v,i)=>distance(v,start[i])>1));assert.equal(aliveVillagers(s),5);assert.equal(s.player.health,110);assert.equal(s.kills,0);
+});
+test('Every natural wave, both bosses and Demon summons spawn strictly outside the settlement',()=>{
+ for(const seed of [1,2,7,19]){const w=villageWorld(seed),s=w.state;s.resources=[];s.elapsed=302;s.time=314;s.day=3;w.step(STEP);assert(s.wolves.some(e=>e.alpha));assert(s.monsters.length>=9);assert([...s.wolves,...s.monsters,...s.boars].every(e=>!insideVillage(e)));s.elapsed=330;s.time=342;w.step(STEP);const boss=s.monsters.find(m=>m.kind==='demon');assert(boss);boss.summon=0;w.step(STEP);assert([...s.wolves,...s.monsters].every(e=>!insideVillage(e)));}
+});
+test('Monsters attack a real concrete segment before breaching and hurting a resident',()=>{
+ const w=villageWorld(),s=w.state;s.resources=[];s.guard=null;s.boars=[];s.time=74;s.nightIndex=0;Object.assign(s.player,{x:1900,y:600});const v=s.villagers[0];Object.assign(v,{x:1290,y:1032,homeX:1290,homeY:1032,health:10});s.villagers=[v];const wall=s.structures.find(w=>w.x===1360&&w.y===1032);wall.hp=2;s.wolves=[{...wolf(1415,1032),health:30}];tick(w,.8);assert.equal(v.health,10);assert.equal(wall.hp,1);assert(s.wolves[0].x>=1393);tick(w,4);assert(!s.structures.includes(wall));assert.equal(v.health,0);assert.equal(aliveVillagers(s),0);assert(s.score<0);assert(s.events.some(e=>e.type==='wallbreak'));
+});
+test('Protection quest stays live until victory; survivor bonuses and death penalties affect the outcome and reset',()=>{
+ const scores=[];for(const survivors of [5,4]){const w=villageWorld(),s=w.state;s.resources=[];s.boars=[];w.step(STEP);assert(!s.questDone[5]);assert.equal(questRows(s)[5].value,5);s.villagers[4].health=survivors===4?0:30;Object.assign(s,{elapsed:359.99,time:371.99,day:3,nightIndex:2});Object.assign(s.player,{x:870,y:860});w.step(STEP);assert(s.won);assert.equal(s.questDone[5],survivors===5);assert.equal(aliveVillagers(s),survivors);scores.push(s.score);w.reset();assert.equal(aliveVillagers(s),5);assert(!s.villageRewarded);assert(s.questDone.every(x=>!x));}assert.equal(scores[0]-scores[1],185);
+});
+test('Wall archer launches real elevated arrows, damages outside enemies, and loses its position on a breach',()=>{
+ const w=villageWorld(),s=w.state;s.resources=[];s.boars=[];s.time=74;s.nightIndex=0;const g=s.guard;Object.assign(s.player,{x:870,y:860});s.wolves=[{...wolf(1680,760),health:20}];g.cooldown=0;w.step(STEP);assert(s.projectiles.some(a=>a.guard));tick(w,.7);assert(s.wolves[0].health<20);assert(s.particles.some(p=>p.text==='ARROW −1'));s.structures=s.structures.filter(w=>!(w.x===g.x&&w.y===g.y));s.projectiles=[];g.cooldown=0;w.step(STEP);assert.equal(s.projectiles.length,0);
+});
+test('All hostile types attack and are blocked by concrete, including a charging boar and Demon',()=>{
+ for(const kind of ['wolf','boar','goblin','skeleton','slime','demon']){const w=siege(kind),s=w.state;Object.assign(s.structures[0],{kind:'concrete',hp:150,maxHp:150});tick(w,1.1);assert.equal(s.structures[0].hp,148,kind);assert.equal(s.player.health,110,kind);}
+});
+test('Concrete perimeter has no collision gaps between segments or at corners, and rebuilt gate preserves its orientation',()=>{
+ const w=villageWorld(),s=w.state;for(let x=544;x<=1360;x+=4)for(const y of [590,1474])assert(wallAt(s.structures,x,y,0));for(let y=590;y<=1474;y+=4)for(const x of [544,1360])assert(wallAt(s.structures,x,y,0));
+ s.resources=[];s.structures=s.structures.filter(w=>!w.gate);Object.assign(s.player,{x:1280,y:964});Object.assign(s.inventory,{wood:6,stone:10});assert(w.chooseBuild('concrete'));assert(w.place(1360,964));const gate=s.structures.at(-1);assert(gate.gate&&gate.vertical);assert.equal(wallRing(s),50);assert(!wallAt([gate],1360,964,15,true));assert(wallAt([gate],1360,964,15));
 });
 console.log(`\n${passed} system tests passed.`);
