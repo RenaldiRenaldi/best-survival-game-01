@@ -1,12 +1,12 @@
 [
   {
     "file": "screenshots/1-day.jpg",
-    "bytes": 207125,
+    "bytes": 214199,
     "dimensions": [
       1280,
       720
     ],
-    "sha256": "9f74499cb803f32171aa0deee58a74b1c107821bf9da73a07418587873dea201",
+    "sha256": "93426ed90d331a853e8dcbc2c727f957a4ca968f2211d6ff935ff776108d5d7d",
     "bounds": {
       "tree": [
         350,
@@ -19,49 +19,172 @@
         361,
         602,
         472
+      ],
+      "hero": [
+        842,
+        414,
+        887,
+        476
+      ],
+      "demon": [
+        1001,
+        311,
+        1147,
+        454
       ]
     },
     "measurements": {
       "1280": {
         "tree": 338,
         "house": 111,
-        "ratio": 3.045
+        "hero": 62,
+        "demon": 143,
+        "tree/house": 3.045,
+        "tree/hero": 5.452,
+        "demon/hero": 2.306
       },
       "512": {
         "tree": 135,
         "house": 45,
-        "ratio": 3.0
+        "hero": 24,
+        "demon": 58,
+        "tree/house": 3.0,
+        "tree/hero": 5.625,
+        "demon/hero": 2.417
       }
     }
   },
   {
     "file": "screenshots/2-night.jpg",
-    "bytes": 161370,
+    "bytes": 184737,
     "dimensions": [
       1280,
       720
     ],
-    "sha256": "3c1b4c09fa0dcab6ca7d2d969e486d3a2f51dc957d76ea106d660abf3d255cd7",
-    "tree_house_ratio": "Not applicable: wilderness location has no house used for scale measurement."
+    "sha256": "c79cd7110668290210950205fe3e7e498797ab6cc372b8aaf7f8fc29cafabb42",
+    "bounds": {
+      "tree": [
+        282,
+        217,
+        377,
+        558
+      ],
+      "hero": [
+        566,
+        395,
+        644,
+        488
+      ],
+      "demon": [
+        943,
+        359,
+        1163,
+        579
+      ]
+    },
+    "measurements": {
+      "1280": {
+        "tree": 341,
+        "hero": 93,
+        "demon": 220,
+        "tree/hero": 3.667,
+        "demon/hero": 2.366
+      },
+      "512": {
+        "tree": 136,
+        "hero": 37,
+        "demon": 88,
+        "tree/hero": 3.676,
+        "demon/hero": 2.378
+      }
+    }
   },
   {
     "file": "screenshots/3-build.jpg",
-    "bytes": 169246,
+    "bytes": 164892,
     "dimensions": [
       1280,
       720
     ],
-    "sha256": "7bc19cb0cb6cdb0420d522c3eeb1988441c1a42eb950758b9fc9490023a1cbb3",
-    "tree_house_ratio": "Not applicable: wilderness location has no house used for scale measurement."
+    "sha256": "f0a5b34fae1864187ff02af4a0e21153350078291d3c15d67816f84163775932",
+    "bounds": {
+      "hero": [
+        831,
+        307,
+        1017,
+        578
+      ],
+      "bobber": [
+        468,
+        480,
+        490,
+        533
+      ]
+    },
+    "measurements": {
+      "1280": {
+        "hero": 271,
+        "bobber": 53
+      },
+      "512": {
+        "hero": 108,
+        "bobber": 21
+      }
+    }
   },
   {
     "file": "screenshots/4-title.jpg",
-    "bytes": 176110,
+    "bytes": 173160,
     "dimensions": [
       1280,
       720
     ],
-    "sha256": "de05525b5b13a8b6183fe46a820151ad4d1b81db91f3e331c8889e3554e93b4d",
-    "tree_house_ratio": "Not applicable: wilderness location has no house used for scale measurement."
+    "sha256": "6fbdc4279856534ecba76a8838c79ed1b9f00ef40d0cd6374bee388f0a10058a",
+    "bounds": {
+      "tree": [
+        253,
+        250,
+        369,
+        630
+      ],
+      "hero": [
+        405,
+        454,
+        485,
+        557
+      ],
+      "deer": [
+        583,
+        444,
+        646,
+        526
+      ],
+      "rabbit": [
+        640,
+        551,
+        658,
+        575
+      ]
+    },
+    "measurements": {
+      "1280": {
+        "tree": 380,
+        "hero": 103,
+        "deer": 82,
+        "rabbit": 24,
+        "tree/hero": 3.689,
+        "deer/hero": 0.796,
+        "rabbit/hero": 0.233
+      },
+      "512": {
+        "tree": 152,
+        "hero": 41,
+        "deer": 32,
+        "rabbit": 10,
+        "tree/hero": 3.707,
+        "deer/hero": 0.78,
+        "rabbit/hero": 0.244
+      }
+    }
   }
 ]

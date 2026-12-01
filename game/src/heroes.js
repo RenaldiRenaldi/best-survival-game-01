@@ -1,4 +1,3 @@
-// Class and profession numbers are shared by simulation, selection cards and HUD.
 export const HEROES = [
   {id:'archer',name:'Archer',hp:70,damage:2,range:220,speed:1,wood:.8,armor:1,warmth:1,cooldown:.48,ability:'ARROW · 220 reach',detail:'70 HP · 2 damage · speed 1× · chop 0.8×',color:'#93bc65'},
   {id:'knight',name:'Knight',hp:140,damage:2,range:92,speed:.85,wood:1,armor:.75,warmth:1,cooldown:.48,ability:'ARMOR · 25% less damage',detail:'140 HP · 2 damage · speed 0.85×',color:'#d4e0df'},

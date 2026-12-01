@@ -1,3 +1,5 @@
+> Historical verification of the prior build; superseded by shot2-party-shot3-right-shot4-animals-missions.md.
+
 # Night house lamp verification
 
 Session 01a23087-b83c-7f53-a908-4268f60db9d1; continuation of the existing session.

@@ -84,16 +84,21 @@ test('Wildlife stays peaceful, wanders, flees and avoids obstacles',()=>{
  const w=createWorld(),s=w.state;const start=s.wildlife.map(a=>({x:a.x,y:a.y}));tick(w,1);assert(s.wildlife.every((a,i)=>distance(a,start[i])>1));const deer=s.wildlife.find(a=>a.kind==='deer');Object.assign(s.player,{x:deer.x-50,y:deer.y});const before={x:deer.x,y:deer.y};tick(w,.4);assert(distance(deer,before)>25);assert.equal(s.player.health,110);assert.equal(s.wolves.length,0);
 });
 test('Quests persist through spending and only award once',()=>{
- const w=createWorld();stageShot('day',w);const s=w.state;assert(s.questDone[0]&&s.questDone[1]&&s.questDone[2]);s.inventory.wood=0;const score=s.score;tick(w,.1);assert(s.questDone[0]);assert.equal(s.score,score);assert.equal(questRows(s).length,10);
+ const w=createWorld();stageShot('day',w);const s=w.state;assert(s.questDone[0]&&s.questDone[1]&&s.questDone[2]);s.inventory.wood=0;const score=s.score;tick(w,.1);assert(s.questDone[0]);assert.equal(s.score,score);assert.equal(questRows(s).length,12);
 });
 test('Four location replays preserve the village and use real defense, forest combat, fishing and wild cooking',()=>{
  for(const name of ['night','forest','lake','title']){const w=villageWorld();stageShot(name,w);const s=w.state;assert(!s.over);assert.equal(aliveVillagers(s),5);assert.equal(s.structures.filter(s=>s.kind==='house').length,6);assert.equal(wallRing(s),50);
  const real=createWorld().state.resources;assert.deepEqual(s.resources.map(r=>[r.x,r.y]),real.map(r=>[r.x,r.y]));assert.equal(!!s.camera.closeTrees,name==='forest'||name==='title');if(s.camera.closeTrees)assert(s.resources.filter(r=>r.shotTree).length>=3);
- if(name==='night'){assert(s.raining&&!s.structures.find(s=>s.kind==='campfire').lit);assert(s.player.attack>0);assert(s.projectiles.some(a=>a.guard));assert(s.particles.some(p=>p.text==='ARROW −1'));assert(s.wolves.some(w=>w.alpha));assert([...s.wolves,...s.monsters].every(e=>!insideVillage(e)));assert(s.villagers.every(insideVillage));assert(!s.progress);assert.equal(s.camera.zoom,.57);}
- else {assert(s.camera.zoom>.57);assert(!insideVillage(s.player));if(name==='forest'){assert(s.player.attack>0);assert(s.monsters.some(m=>m.health<m.maxHealth));assert(s.particles.some(p=>p.text==='−2'));assert(s.events.some(e=>e.type==='hit'));assert(!s.fishing&&!s.cooking);}
- else if(name==='lake'){assert(s.fishing&&w.atFishingSpot());assert.equal(s.stats.fish,4);assert(s.particles.some(p=>p.text==='+1 Fish'));}
- else {assert(s.cooking&&s.titleView);assert(!insideVillage(s.cooking.fire));assert(s.cooking.fire.builtAt>0&&w.fireLit(s.cooking.fire));assert.equal(s.stats.roasted,1);assert(s.particles.some(p=>p.text==='+1 Roast Fish'));}}
+ if(name==='night'){assert(s.monsters.some(m=>m.kind==='demon'&&m.health===30));assert(s.raining&&!s.structures.find(s=>s.kind==='campfire').lit);assert(s.player.attack>0);assert(s.projectiles.some(a=>a.guard));assert(s.particles.some(p=>p.text==='ARROW −1'));assert(s.wolves.some(w=>w.alpha));assert([...s.wolves,...s.monsters].every(e=>!insideVillage(e)));assert(s.villagers.every(insideVillage));assert(!s.progress);assert.equal(s.camera.zoom,.57);}
+ else {assert(s.camera.zoom>.57);assert(!insideVillage(s.player));if(name==='forest'){assert.equal(s.monsters.length,7);assert.equal(s.monsters.filter(m=>m.kind==='demon').length,1);assert.equal(s.party[0].hero,'archer');assert(s.projectiles.some(a=>a.party));assert(s.particles.some(p=>p.text==='ARROW −1'));assert(s.player.attack>0);assert(s.monsters.some(m=>m.health<m.maxHealth));assert(s.particles.some(p=>p.text==='−2'));assert(s.events.some(e=>e.type==='hit'));assert(!s.fishing&&!s.cooking);}
+ else if(name==='lake'){assert(s.player.x>s.pond.x);assert.equal(s.player.facing,-1);assert(s.fishing&&w.atFishingSpot());assert.equal(s.stats.fish,4);assert(s.particles.some(p=>p.text==='+1 Fish'));}
+ else {assert.equal(s.wildlife.filter(a=>a.kind==='deer').length,3);assert.equal(s.wildlife.filter(a=>a.kind==='rabbit').length,2);assert(s.cooking&&s.titleView);assert(!insideVillage(s.cooking.fire));assert(s.cooking.fire.builtAt>0&&w.fireLit(s.cooking.fire));assert.equal(s.stats.roasted,1);assert(s.particles.some(p=>p.text==='+1 Roast Fish'));}}
  }
+});
+test('Chief assigns achievable hunts; real kills drop meat and complete both quests once',()=>{
+ const w=villageWorld(),s=w.state;assert.equal(aliveVillagers(s),5);Object.assign(s.player,s.chief);assert(w.interact());assert(s.toast.includes('3 deer')&&s.toast.includes('2 boars'));s.resources=[];s.structures=[];
+ for(const e of [...s.wildlife.filter(a=>a.kind==='deer'),...s.boars])while(e.health>0){Object.assign(s.player,{x:e.x-50,y:e.y,cooldown:0});w.attack(e);w.step(STEP);}
+ assert.equal(s.stats.deer,3);assert.equal(s.stats.boar,2);assert(s.questDone[10]&&s.questDone[11]);assert(s.drops.length+s.inventory.meat>=5);assert(s.events.some(e=>e.type==='quest'));const score=s.score;tick(w,.1);assert.equal(s.score,score);tick(w,24);assert(s.wildlife.filter(a=>a.kind==='deer').every(a=>!a.caught&&a.health===4));w.reset();assert.equal(s.stats.deer+s.stats.boar,0);
 });
 test('Three-day victory, two dawn drafts, final quest, loss and complete restart',()=>{
  const w=createWorld(),s=w.state;s.resources=[];s.structures.push({kind:'house',x:s.player.x,y:s.player.y});let drafts=0;
@@ -124,7 +129,7 @@ test('Last Light blocks wolf entry; rain kills exposed light, lantern remains sa
  const dark=createWorld();dark.state.time=72;dark.state.player.warmth=50;tick(dark,1);assert(dark.state.player.warmth<50);
 });
 test('Daytime boar telegraphs, charges, damages and exposes a recovery window',()=>{
- const w=createWorld(),s=w.state;s.resources=[];const b=s.boars[0];Object.assign(b,{x:1370,y:900});w.step(STEP);assert.equal(b.mode,'windup');assert(s.feel.banner.title.includes('BOAR'));tick(w,.72);assert.equal(b.mode,'charge');tick(w,.8);assert(s.player.health<110);assert.equal(b.mode,'stunned');s.tools.spear=true;Object.assign(b,{x:s.player.x+80,y:s.player.y,health:2});s.player.cooldown=0;w.attack();assert.equal(s.boars.length,0);assert(s.drops.some(d=>d.kind==='meat'));assert.equal(s.kills,0);
+ const w=createWorld(),s=w.state;s.resources=[];const b=s.boars[0];Object.assign(b,{x:1370,y:900});w.step(STEP);assert.equal(b.mode,'windup');assert(s.feel.banner.title.includes('BOAR'));tick(w,.72);assert.equal(b.mode,'charge');tick(w,.8);assert(s.player.health<110);assert.equal(b.mode,'stunned');s.tools.spear=true;Object.assign(b,{x:s.player.x+80,y:s.player.y,health:2});s.player.cooldown=0;w.attack();assert(!s.boars.includes(b));assert(s.drops.some(d=>d.kind==='meat'));assert.equal(s.kills,0);
 });
 test('Five wolf kills preserve combat stats; bite resets streak but preserves personal best',()=>{
  const w=createWorld(),s=w.state;s.tools.spear=true;
@@ -138,7 +143,7 @@ for(const h of HEROES)test(`${h.name}: exact HP, damage, range, speed, chop and 
  w.attack();assert.equal(s.player.cooldown,h.cooldown);assert(!w.chooseHero('knight'));
 });
 test('Selection defaults, hero/job validation and full reset are stable',()=>{
- const w=createWorld(),s=w.state;assert.equal(s.hero,'warrior');assert.equal(s.job,'woodcutter');assert.equal(JOBS.length,6);assert(!w.chooseHero('missing'));assert(!w.chooseJob('missing'));assert(w.chooseHero('assassin'));assert(w.chooseJob('fisher'));w.reset();assert.equal(s.hero,'warrior');assert.equal(s.job,'woodcutter');assert.equal(s.questDone.length,10);
+ const w=createWorld(),s=w.state;assert.equal(s.hero,'warrior');assert.equal(s.job,'woodcutter');assert.equal(JOBS.length,6);assert(!w.chooseHero('missing'));assert(!w.chooseJob('missing'));assert(w.chooseHero('assassin'));assert(w.chooseJob('fisher'));w.reset();assert.equal(s.hero,'warrior');assert.equal(s.job,'woodcutter');assert.equal(s.questDone.length,12);
 });
 test('Archer launches an actual arrow that deals 2 damage at 200 reach',()=>{
  const w=createWorld(),s=w.state;w.chooseHero('archer');s.resources=[];s.wolves=[wolf(s.player.x+200,s.player.y)];w.attack();assert.equal(s.projectiles.length,1);assert.equal(s.wolves[0].health,3);tick(w,.45);assert(s.wolves.length===0||s.wolves[0].health===1);assert(s.events.some(e=>e.type==='arrow'));
@@ -203,8 +208,8 @@ test('Demon contact deals 25 damage; death awards crown and immediate true victo
  const w=finalBoss(),s=w.state,b=s.monsters[0];Object.assign(b,{x:s.player.x+20,y:s.player.y,slamCooldown:10});w.step(STEP);assert.equal(s.player.health,85);
  let attacks=0;while(!s.over&&attacks++<30){Object.assign(b,{x:s.player.x+70,y:s.player.y});s.player.cooldown=0;w.attack();}assert(s.demonDefeated&&s.crown&&s.won&&s.over);assert(s.elapsed<360);assert(s.drops.some(d=>d.kind==='crown'));assert(s.questDone[9]);assert(!s.questDone[7]);
 });
-test('Survive victory does not award a crown; all ten quests are independent',()=>{
- const w=createWorld(),s=w.state;s.resources=[];s.elapsed=359.98;s.time=371.98;s.day=3;s.nightIndex=2;s.structures=[{kind:'house',x:s.player.x,y:s.player.y}];tick(w,.05);assert(s.over&&s.won&&!s.crown&&!s.demonDefeated);assert(s.questDone[7]);assert(!s.questDone[9]);assert.equal(questRows(s).length,10);s.alphaDefeated=true;s.over=false;w.step(STEP);assert(s.questDone[8]);
+test('Survive victory does not award a crown; all twelve quests are independent',()=>{
+ const w=createWorld(),s=w.state;s.resources=[];s.elapsed=359.98;s.time=371.98;s.day=3;s.nightIndex=2;s.structures=[{kind:'house',x:s.player.x,y:s.player.y}];tick(w,.05);assert(s.over&&s.won&&!s.crown&&!s.demonDefeated);assert(s.questDone[7]);assert(!s.questDone[9]);assert.equal(questRows(s).length,12);s.alphaDefeated=true;s.over=false;w.step(STEP);assert(s.questDone[8]);
 });
 test('Live map puts player, camp and enemies in their true world quadrants',()=>{
  const box={x:0,y:0,width:240,height:180};

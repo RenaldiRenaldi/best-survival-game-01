@@ -1,4 +1,3 @@
-// Bounded, deterministic visual particles use their own seed, never the ecology RNG.
 function random(s){s.fxSeed=(Math.imul(s.fxSeed,1664525)+1013904223)>>>0;return s.fxSeed/4294967296;}
 export function burst(s,x,y,kind,count=12) {
   for(let i=0;i<count;i++) {

@@ -1,4 +1,3 @@
-// Shared rules and logical canvas coordinates. No external assets or dependencies.
 export const WIDTH = 1280;
 export const HEIGHT = 720;
 export const STEP = 1 / 60;

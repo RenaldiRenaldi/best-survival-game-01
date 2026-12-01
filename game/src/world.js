@@ -9,7 +9,6 @@ import { WALL_HP,isWall,wallAt } from './defense.js';
 import { burst } from './particles.js';
 import { updateQuests } from './quests.js';
 
-/** Seeded ecology, survival rules, inventory, building and combat. Rendering has no authority. */
 export function createWorld(seed = 7) {
   let random;
   const state = {};
@@ -19,15 +18,12 @@ export function createWorld(seed = 7) {
       seed, hero: 'warrior', job: 'woodcutter', time: 12, elapsed: 0, day: 1, player: { ...HOME, maxHealth:110, health: 110, hunger: 100, warmth: 100, facing: 1, walk: 0, hurt: 0, attack: 0, cooldown: 0 },
       inventory: { wood: 0, stone: 0, berries: 0, meat: 0, torch: 0, axe: 1, fish: 0,iron:0,pelt:0 },
       upgrades:{axe:0,hide:0,pockets:0,warm:0,fish:0,speed:0},tools:{stoneaxe:false,ironaxe:false,spear:false,cloak:false,lantern:false},
-      villageRewarded:false,dawns:0,pendingDraft:null,questDone:Array(10).fill(false),craftTab:'camp',craftPage:0,alphaSpawned:false,alphaDefeated:false,
-      monsters:[],projectiles:[],blasts:[],demonSpawned:false,demonDefeated:false,crown:false,hordeNight:0,
-      driedBerries:0,boars:[{x:1850,y:1280,homeX:1850,homeY:1280,health:5,bite:0,phase:0,facing:-1,mode:'roam',timer:0,vx:0,vy:0}],lightSafe:false,
+      villageRewarded:false,dawns:0,pendingDraft:null,questDone:Array(12).fill(false),craftTab:'camp',craftPage:0,alphaSpawned:false,alphaDefeated:false,
+      party:[],monsters:[],projectiles:[],blasts:[],demonSpawned:false,demonDefeated:false,crown:false,hordeNight:0,
+      driedBerries:0,boars:[1280,1640].map(y=>({x:1850,y,homeX:1850,homeY:y,health:5,bite:0,phase:0,facing:-1,mode:'roam',timer:0,vx:0,vy:0})),lightSafe:false,
       effects:[],fxSeed:seed+712,fxClock:0,events:[],eventSerial:0,feel:{shake:0,flash:0,banner:null},audioOn:false,
-      stats:{wood:0,chops:0,fish:0,catches:0,roasted:0,monsters:0,streak:0,bestStreak:0},
-      raining: false, won: false, footprints: [], footTimer: 0, wildlife: [
-        {kind:'deer',x:1430,y:1170,homeX:1430,homeY:1170,facing:1,phase:0},
-        {kind:'rabbit',x:1250,y:1140,homeX:1250,homeY:1140,facing:1,phase:2},
-      ], resources: [], decor: [], structures: settlement(), villagers:residents(), guard:{x:1360,y:828,cooldown:1,attack:0}, wolves: [], drops: [], particles: [],
+      stats:{deer:0,boar:0,wood:0,chops:0,fish:0,catches:0,roasted:0,monsters:0,streak:0,bestStreak:0},
+      raining: false, won: false, footprints: [], footTimer: 0, wildlife:[['deer',1430,1170],['deer',1880,650],['deer',2150,750],['rabbit',1250,1140]].map(([kind,x,y],phase)=>({kind,x,y,homeX:x,homeY:y,health:4,facing:1,phase})), resources: [], decor: [], structures: settlement(), villagers:residents(), chief:{x:1080,y:1000,id:1,phase:0,health:30,chief:true},guard:{x:1360,y:828,cooldown:1,attack:0}, wolves: [], drops: [], particles: [],
       fishing: null, fishFlash: 0, cooking: null, roastFish: 0, resting: false, score: 0, kills: 0, gathered: 0, selected: 5, target: null, progress: 0,
       titleView: false, camera: null,
       fallenTree: { x:1810, y:1060 },
@@ -35,14 +31,12 @@ export function createWorld(seed = 7) {
       toast: 'Protect the villagers. E repairs walls; the east gate opens for you.', toastLife: 5, spawnTimer: 0, nightIndex: -1, over: false,
       pond: { x: 1595, y: 930, rx: 166, ry: 136 },
     });
-    // The starting grove is part of the generator: every seed has a fair first day.
     const starter = [
       ['tree',490,950],['tree',480,1260],['rock',1500,1190],
       ['bush',1430,1280],['tree',1510,650],['rock',450,1080],
       ['tree',420,1500],['tree',1930,1350],['tree',400,1400],['tree',1900,1500],
     ];
     for (const [kind, x, y] of starter) addResource(kind, x, y);
-    // A recognizable ore vein makes the iron tier an exploration and mining goal.
     addResource('iron',500,1140);
     for (let i = 0; i < 180; i++) {
       const x = 65 + random() * (WORLD.width - 130), y = 65 + random() * (WORLD.height - 130);
@@ -146,10 +140,11 @@ export function createWorld(seed = 7) {
     float('+' + hunger + ' Hunger', state.player.x, state.player.y - 60, '#c8ee9d');
     return true;
   }
-  function atFishingSpot() { return distance(state.player, { x: state.pond.x - state.pond.rx - 38, y: state.pond.y }) < 70; }
+  function atFishingSpot() { return [-1,1].some(d=>distance(state.player,{x:state.pond.x+d*(state.pond.rx+38),y:state.pond.y})<70); }
   function nearbyFire() { return state.structures.find(s => s.kind === 'campfire' && distance(s, state.player) < 110); }
   function interact(withdraw=false) {
     if(state.pendingDraft||state.over)return false;
+    if(state.chief&&distance(state.player,state.chief)<75){toast('Chief: Protect 5 villagers; hunt 3 deer, 2 boars; slay the Alpha Wolf.');return true;}
     const repair=state.structures.find(w=>isWall(w)&&w.hp<w.maxHp&&distance(w,state.player)<100);
     if(repair){if(state.inventory.wood>=2&&state.inventory.stone>=2){state.inventory.wood-=2;state.inventory.stone-=2;repair.hp=Math.min(repair.maxHp,repair.hp+35);signal(state,'build');toast('WALL REPAIRED / +35 HP · 2 wood + 2 stone');}else toast('REPAIR / Need 2 wood + 2 stone for +35 HP');return true;}
     if (underHouse()) {
@@ -231,6 +226,7 @@ export function createWorld(seed = 7) {
   }
   function chooseJob(id){if(state.elapsed>0||!JOBS.some(j=>j.id===id))return false;state.job=id;return true;}
   function enemies(){return [...state.wolves,...state.boars,...state.monsters].filter(e=>e.health>0);}
+  function quarry(){return [...enemies(),...state.wildlife.filter(a=>a.kind==='deer'&&!a.caught)];}
   function hurtPlayer(amount){
     const damage=amount*damageScale(state);state.player.health-=damage;state.player.hurt=.75;
     signal(state,'bite');float('−'+Number(damage.toFixed(2))+' Health',state.player.x,state.player.y-285,'#ff9f93');
@@ -241,7 +237,7 @@ export function createWorld(seed = 7) {
     if(state.wolves.includes(e)){damageWolf(e,damage);}
     else {
       e.health-=damage;e.hurt=.25;signal(state,'hit',{x:e.x,y:e.y});float('−'+Number(damage.toFixed(2)),e.x,e.y-110);
-      if(state.boars.includes(e)){e.mode='stunned';e.timer=.6;if(e.health<=0){state.drops.push({kind:'meat',count:state.job==='hunter'?2:1,x:e.x,y:e.y});state.score+=50;}}
+      if(state.boars.includes(e)||e.kind==='deer'){e.mode='stunned';e.timer=.6;if(e.health<=0){state.stats[e.kind==='deer'?'deer':'boar']++;if(e.kind==='deer'){e.caught=true;e.respawn=24;}state.drops.push({kind:'meat',count:state.job==='hunter'?2:1,x:e.x,y:e.y});state.score+=50;}}
       else if(e.health<=0){
         state.stats.monsters++;state.score+=e.kind==='demon'?500:45;
         if(e.kind==='demon'){
@@ -257,7 +253,7 @@ export function createWorld(seed = 7) {
     if(state.pendingDraft || state.over)return;
     const p=state.player,h=hero(state);if(p.cooldown>0)return;
     p.cooldown=h.cooldown;p.attack=.28;
-    const range=attackRange(state),targets=enemies().filter(e=>distance(e,p)<=range).sort((a,b)=>distance(a,aim||p)-distance(b,aim||p));
+    const range=attackRange(state),targets=quarry().filter(e=>distance(e,p)<=range).sort((a,b)=>distance(a,aim||p)-distance(b,aim||p));
     const critical=state.hero==='assassin'&&random()<.25,damage=attackDamage(state,critical);
     if(state.hero==='archer'){
       const target=targets[0],point=target||aim||{x:p.x+p.facing*range,y:p.y};
@@ -266,7 +262,7 @@ export function createWorld(seed = 7) {
       const target=targets[0];let point=target||aim||{x:p.x+p.facing*range,y:p.y};const d=distance(p,point)||1;
       if(d>range)point={x:p.x+(point.x-p.x)/d*range,y:p.y+(point.y-p.y)/d*range};
       state.blasts.push({x:point.x,y:point.y,radius:120,life:.45});signal(state,'magic');
-      for(const e of enemies())if(distance(e,point)<=120)damageEnemy(e,damage);
+      for(const e of quarry())if(distance(e,point)<=120)damageEnemy(e,damage);
     }else for(const e of targets)damageEnemy(e,damage,critical);
     state.boars=state.boars.filter(b=>b.health>0);state.wolves=state.wolves.filter(w=>w.health>0);state.monsters=state.monsters.filter(m=>m.health>0);
   }
@@ -298,7 +294,6 @@ export function createWorld(seed = 7) {
     if(animalBlocked(x,y,18)||insideVillage({x,y},65)) return;
     state.wolves.push({ x, y, health: 3, bite: 0, hurt: 0, phase: random() * 6, facing: -1 });
   }
-  // Horde ecology shares the wolves' collision and Last Light boundaries.
   const monsterRules={goblin:{hp:2,speed:70,damage:8},skeleton:{hp:3,speed:45,damage:10},slime:{hp:4,speed:30,damage:6},demon:{hp:30,speed:35,damage:25}};
   function spawnMonster(kind,index=0,origin={x:1020,y:1032}){
     const rule=monsterRules[kind];let x,y;
@@ -344,12 +339,11 @@ export function createWorld(seed = 7) {
     if(state.elapsed>=330&&!state.demonSpawned){state.demonSpawned=true;spawnMonster('demon',3);banner(state,'RAJA IBLIS — THE DEMON KING','FINAL BOSS · Break his crown before the third dawn');signal(state,'alpha');}
     for(const arrow of state.projectiles){
       const step=Math.min(arrow.left,520*dt);arrow.x+=arrow.dx*step;arrow.y+=arrow.dy*step;arrow.left-=step;
-      const victim=enemies().find(e=>distance(e,arrow)<24);
+      const victim=quarry().find(e=>distance(e,arrow)<24);
       if(victim){damageEnemy(victim,arrow.damage,arrow.critical);if(arrow.guard){state.particles.pop();float('ARROW −1',victim.x+35,victim.y-155,'#c5f3b7');}arrow.left=0;}
     }
     state.projectiles=state.projectiles.filter(a=>a.left>0);
     for(const blast of state.blasts)blast.life-=dt;state.blasts=state.blasts.filter(b=>b.life>0);
-    // New summons start moving next tick; mutation cannot extend this iteration.
     for(const m of [...state.monsters]){
       if(m.health<=0)continue;const r=monsterRules[m.kind],p=siegeTarget(m),d=distance(m,p)||1;
       m.bite-=dt;m.hurt=Math.max(0,m.hurt-dt);m.phase+=dt*7;
@@ -453,7 +447,7 @@ export function createWorld(seed = 7) {
         state.stats.catches++;const bonus=state.job==='fisher'&&state.stats.catches%3===0?1:0;
         const amount=Math.min(1+bonus,Math.max(0,packCapacity(state)-packUsed(state)));state.inventory.fish+=amount; state.score += 15; state.fishFlash = 1.5;
         state.stats.fish+=amount;signal(state,'fish');
-        float('+'+amount+' Fish', p.x + 130, p.y - 130, '#fff2bd');
+        float('+'+amount+' Fish', p.x + 130*p.facing, p.y - 130, '#fff2bd');
         toast('+'+amount+' Fish / Press 7 to eat and restore 30 hunger.');
         state.fishing.timer = 0;
         }
@@ -490,7 +484,6 @@ export function createWorld(seed = 7) {
         const firstSpawn=state.wolves.length;
         for (let i = 0; i < Math.min(3 + index, 7); i++) spawnWolf(i);
         if(index>=2&&!state.alphaSpawned){
-          // The Alpha replaces one ordinary spawn: a named final-night encounter.
           const boss=state.wolves[firstSpawn];if(boss){boss.alpha=true;boss.health=10;boss.maxHealth=10;state.alphaSpawned=true;signal(state,'alpha');}
         }
         toast('Nightfall. Stay close to the fire.');
@@ -511,7 +504,6 @@ export function createWorld(seed = 7) {
       }
       if (night < .25) { vx *= -1; vy *= -1; }
       if(attackWall(w,vx,vy,dt))continue;
-      // Look ahead around trunks and house corners, including while retreating at dawn.
       const heading=Math.atan2(vy,vx),magnitude=Math.hypot(vx,vy);
       for(const offset of [0,.6,-.6,1.2,-1.2,1.57,-1.57,2.4,-2.4,Math.PI]){
         const a=heading+offset;
@@ -553,7 +545,7 @@ export function createWorld(seed = 7) {
     });
     stepVillage(dt,night);stepHorde(dt,night);
     for (const a of state.wildlife) {
-      if(a.caught){a.respawn-=dt;if(a.respawn<=0){a.caught=false;a.x=a.homeX;a.y=a.homeY;}else continue;}
+      if(a.caught){a.respawn-=dt;if(a.respawn<=0){a.caught=false;a.health=4;a.x=a.homeX;a.y=a.homeY;}else continue;}
       freeAnimal(a);
       const d=distance(a,p), flee=d<165;
       a.wanderTimer=(a.wanderTimer||0)-dt;
@@ -567,8 +559,6 @@ export function createWorld(seed = 7) {
       }
       let angle=flee?Math.atan2(a.y-p.y,a.x-p.x):Math.atan2(a.target.y-a.y,a.target.x-a.x);
       const speed=flee?(a.kind==='deer'?155:180):22;
-      // Look ahead and choose an open heading before moving into an obstacle.
-      // Remember a detour briefly so an animal cannot jitter in a concave corner.
       if(a.detourUntil>state.elapsed) angle=a.detourAngle;
       let open=false;
       for(const offset of [0,.45,-.45,.9,-.9,1.57,-1.57,2.4,-2.4,Math.PI]) {

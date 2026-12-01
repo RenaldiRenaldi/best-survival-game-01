@@ -1,4 +1,3 @@
-// Every sound is synthesized here: no samples, downloads, music files or autoplay.
 export function createAudio() {
   let ctx, master, rain, fire, muted=false, lastEvent=0, lastElapsed=0, nextNote=0, note=0, nextGrowl=0;
   const stats={effects:0,notes:0,started:false};

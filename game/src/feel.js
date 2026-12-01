@@ -1,6 +1,5 @@
 import {burst} from './particles.js';
 
-// World events drive audio and feedback together; the renderer never awards damage.
 export function signal(s,type,data={}) {
   s.events.push({id:++s.eventSerial,type,...data});if(s.events.length>96)s.events.shift();
   const x=data.x??s.player.x,y=data.y??s.player.y;

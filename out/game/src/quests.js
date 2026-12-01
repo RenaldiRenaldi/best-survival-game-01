@@ -1,5 +1,4 @@
 import {perimeter,aliveVillagers} from './village.js';
-// Ten persistent milestones, measured from real actions rather than inventory snapshots.
 export const QUESTS=[
   {name:'Gather 10 wood',goal:10,value:s=>s.stats.wood},
   {name:'Build a campfire',goal:1,value:s=>s.structures.filter(x=>x.kind==='campfire').length},
@@ -11,6 +10,8 @@ export const QUESTS=[
   {name:'Survive 3 days',goal:1,value:s=>s.elapsed>=360&&s.won?1:0},
   {name:'Slay the Alpha Wolf',goal:1,value:s=>s.alphaDefeated?1:0},
   {name:'Slay the Demon King',goal:1,value:s=>s.demonDefeated?1:0},
+  {name:'Hunt 3 deer',goal:3,value:s=>s.stats.deer},
+  {name:'Hunt 2 boars',goal:2,value:s=>s.stats.boar},
 ];
 export function wallRing(s){
   return perimeter().filter(p=>s.structures.some(w=>w.kind==='concrete'&&w.hp>0&&Math.abs(w.x-p.x)<2&&Math.abs(w.y-p.y)<2&&!!w.vertical===p.vertical)).length;

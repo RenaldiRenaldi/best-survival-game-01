@@ -3,7 +3,7 @@
 // protecting five villagers in six wooden houses behind a concrete perimeter.
 // Five hero classes and six jobs face monster hordes, the Alpha Wolf and the Demon King.
 // Village defense, live minimap and tiered defense walls: wood + stone + concrete.
-// Ten journal quests, sixteen recipes, six dawn upgrades and three axe tiers compound each run.
+// Twelve journal quests, sixteen recipes, six dawn upgrades and three axe tiers compound each run.
 // It hands in the game and screenshots and writes the dossier with buildDossier.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.

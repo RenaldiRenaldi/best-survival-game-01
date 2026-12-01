@@ -1,5 +1,4 @@
 import {woodRate} from './heroes.js';
-// Dawn choices alter different systems; upgrades and forged tools multiply together.
 export const UPGRADES=[
   {id:'axe',name:'Sharper Axe',detail:'+50% chop speed',icon:'AXE'},
   {id:'hide',name:'Thick Hide',detail:'−25% wolf damage',icon:'HIDE'},

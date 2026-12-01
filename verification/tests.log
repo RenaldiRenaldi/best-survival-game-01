@@ -15,6 +15,7 @@ PASS Alpha spawns once, only on night three, with 10 HP
 PASS Wildlife stays peaceful, wanders, flees and avoids obstacles
 PASS Quests persist through spending and only award once
 PASS Four location replays preserve the village and use real defense, forest combat, fishing and wild cooking
+PASS Chief assigns achievable hunts; real kills drop meat and complete both quests once
 PASS Three-day victory, two dawn drafts, final quest, loss and complete restart
 PASS All twelve camp recipes are buildable, spend their costs and initialize usable objects
 PASS Drying Rack loads a real berry, takes six seconds, yields 32-hunger food
@@ -48,7 +49,7 @@ PASS Demon King spawns once at 330 elapsed with 30 HP and name banner
 PASS Demon summons exactly two goblins after a 20-second interval
 PASS Demon telegraphs a 0.7 second slam for 15 damage, and it can be dodged
 PASS Demon contact deals 25 damage; death awards crown and immediate true victory
-PASS Survive victory does not award a crown; all ten quests are independent
+PASS Survive victory does not award a crown; all twelve quests are independent
 PASS Live map puts player, camp and enemies in their true world quadrants
 PASS Map fire marker is orange only when lit and dry
 PASS Wooden wall really blocks movement and the player cannot walk through either tier
@@ -70,4 +71,4 @@ PASS Wall archer launches real elevated arrows, damages outside enemies, and los
 PASS All hostile types attack and are blocked by concrete, including a charging boar and Demon
 PASS Concrete perimeter has no collision gaps between segments or at corners, and rebuilt gate preserves its orientation
 
-71 system tests passed.
+72 system tests passed.

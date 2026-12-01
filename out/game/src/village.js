@@ -1,4 +1,3 @@
-// Shared settlement geometry: collision, spawning, quests and rendering use these slots.
 export const VILLAGE={left:544,right:1360,top:590,bottom:1474,gateY:964};
 export const insideVillage=(p,margin=0)=>p.x>544-margin&&p.x<1360+margin&&p.y>590-margin&&p.y<1474+margin;
 export function perimeter(){

@@ -1,6 +1,5 @@
 import { WIDTH, HEIGHT } from './config.js';
 
-/** Keyboard state and a one-shot action queue; mouse coordinates use the logical canvas. */
 export function createInput(canvas) {
   const keys = new Set(), actions = [];
   const pointer = { x: 640, y: 400 };

@@ -1,5 +1,3 @@
-// Hand-drawn canvas silhouettes studied from the ten supplied visual references.
-// No reference bitmap is redistributed. All shapes are editable native geometry.
 export function drawHero(c,id,x,y,scale=1,pose={}){
  c.save();c.translate(x,y);c.scale(scale*(pose.facing||1),scale);c.lineJoin='round';c.lineCap='round';
  const poly=(pts,fill,stroke='#232a32',w=1.8)=>{c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=w;c.stroke();}};
@@ -91,7 +89,6 @@ export function drawMonster(c,m,x,y){
   poly([[-31,-27],[-37,-65],[-33,-81],[-25,-67],[-26,-28]],'#b5e3e4','#54777c');line(-40,-27,-22,-27,'#a58b5d',4);
   oval(30,-30,16,22,'#7d837a','#c2b99c');oval(30,-30,6,8,'#c4c4ad');
  }else if(demon){
-  // Huge spiked purple plate, fiery curved horns, gem, claws and silver bracers.
   for(const side of [-1,1]){
    poly([[side*16,-63],[side*38,-81],[side*48,-66],[side*70,-77],[side*59,-45],[side*37,-39]],'#2d203c','#140f24');
    poly([[side*14,-24],[side*36,-30],[side*39,-1],[side*18,-1]],'#352540','#161525');
