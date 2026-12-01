@@ -1,12 +1,12 @@
 [
   {
     "file": "screenshots/1-day.jpg",
-    "bytes": 204959,
+    "bytes": 207125,
     "dimensions": [
       1280,
       720
     ],
-    "sha256": "f5c55722609b3495abe1bf66bcc9a8950243adeb4cb3754096a74c576f950ef7",
+    "sha256": "9f74499cb803f32171aa0deee58a74b1c107821bf9da73a07418587873dea201",
     "bounds": {
       "tree": [
         350,
