@@ -14,7 +14,7 @@ PASS Spear adds range and damage; boss drops pelt which crafts the rain-proof cl
 PASS Alpha spawns once, only on night three, with 10 HP
 PASS Wildlife stays peaceful, wanders, flees and avoids obstacles
 PASS Quests persist through spending and only award once
-PASS Four wide replays show fishing, real defense combat, concrete building, cooking and protected residents
+PASS Four location replays preserve the village and use real defense, forest combat, fishing and wild cooking
 PASS Three-day victory, two dawn drafts, final quest, loss and complete restart
 PASS All twelve camp recipes are buildable, spend their costs and initialize usable objects
 PASS Drying Rack loads a real berry, takes six seconds, yields 32-hunger food

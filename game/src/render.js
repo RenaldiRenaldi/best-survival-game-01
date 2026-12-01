@@ -677,7 +677,7 @@ export function createRenderer(canvas) {
         const actual=worldToScreen(object.x,object.y,live),left=actual.x-95*z,right=actual.x+90*z,top=actual.y-586*z,bottom=actual.y+40*z;
         const villageEdge=worldToScreen(544,1000,live),lake=worldToScreen(live.pond.x,live.pond.y,live);
         const clear=left>255&&right<(live.buildOpen?925:1260)&&top>(live.titleView?238:140)&&bottom<(live.titleView?625:580)&&(right<villageEdge.x-5*z||left>lake.x+live.pond.rx*.76*z+15);
-        if(!live.camera||harvestTarget||(clear&&!visibleTrees.some(t=>Math.abs(t.x-p.x)<165))){c.globalAlpha=!live.camera&&Math.abs(p.x-worldToScreen(live.player.x,live.player.y,state).x)<95&&p.y>worldToScreen(live.player.x,live.player.y,state).y&&p.y-586<worldToScreen(live.player.x,live.player.y,state).y?.4:1;tree(object,p.x,p.y,harvestTarget?0:state.elapsed);c.globalAlpha=1;visibleTrees.push(p);}
+        if(!live.camera||harvestTarget||(live.camera.closeTrees&&object.shotTree)||(clear&&!visibleTrees.some(t=>Math.abs(t.x-p.x)<165))){c.globalAlpha=!live.camera&&Math.abs(p.x-worldToScreen(live.player.x,live.player.y,state).x)<95&&p.y>worldToScreen(live.player.x,live.player.y,state).y&&p.y-586<worldToScreen(live.player.x,live.player.y,state).y?.4:1;tree(object,p.x,p.y,harvestTarget?0:state.elapsed);c.globalAlpha=1;visibleTrees.push(p);}
         else if(object.stock<=0)tree(object,p.x,p.y,state.elapsed);
       }
       else if (object.kind === 'rock' || object.kind==='iron') rock(object, p.x, p.y);

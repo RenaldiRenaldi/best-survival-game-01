@@ -1,38 +1,11 @@
 [
   {
     "file": "screenshots/1-day.jpg",
-    "bytes": 228214,
-    "sha256": "88670dd1aa2a96675c15307166062ecf802eea644ad42d273a359d947772a310",
-    "bounds": {
-      "tree": [
-        350,
-        222,
-        435,
-        560
-      ],
-      "house": [
-        475,
-        361,
-        602,
-        472
-      ]
-    },
-    "measurements": {
-      "1280": {
-        "tree": 338,
-        "house": 111,
-        "ratio": 3.045
-      },
-      "512": {
-        "tree": 135,
-        "house": 45,
-        "ratio": 3.0
-      }
-    }
-  },
-  {
-    "file": "screenshots/2-night.jpg",
     "bytes": 204959,
+    "dimensions": [
+      1280,
+      720
+    ],
     "sha256": "f5c55722609b3495abe1bf66bcc9a8950243adeb4cb3754096a74c576f950ef7",
     "bounds": {
       "tree": [
@@ -62,65 +35,33 @@
     }
   },
   {
+    "file": "screenshots/2-night.jpg",
+    "bytes": 161370,
+    "dimensions": [
+      1280,
+      720
+    ],
+    "sha256": "3c1b4c09fa0dcab6ca7d2d969e486d3a2f51dc957d76ea106d660abf3d255cd7",
+    "tree_house_ratio": "Not applicable: wilderness location has no house used for scale measurement."
+  },
+  {
     "file": "screenshots/3-build.jpg",
-    "bytes": 215036,
-    "sha256": "2444aa1c16e285303babc180e330ae87b2bff9bf98534b1f97bb5ca037c706f8",
-    "bounds": {
-      "tree": [
-        290,
-        222,
-        375,
-        560
-      ],
-      "house": [
-        415,
-        361,
-        542,
-        472
-      ]
-    },
-    "measurements": {
-      "1280": {
-        "tree": 338,
-        "house": 111,
-        "ratio": 3.045
-      },
-      "512": {
-        "tree": 135,
-        "house": 45,
-        "ratio": 3.0
-      }
-    }
+    "bytes": 169246,
+    "dimensions": [
+      1280,
+      720
+    ],
+    "sha256": "7bc19cb0cb6cdb0420d522c3eeb1988441c1a42eb950758b9fc9490023a1cbb3",
+    "tree_house_ratio": "Not applicable: wilderness location has no house used for scale measurement."
   },
   {
     "file": "screenshots/4-title.jpg",
-    "bytes": 241842,
-    "sha256": "33dd617e629c278e56b9bd82b29f7d2dbf3d849c3eccdb242140411de8c315b2",
-    "bounds": {
-      "tree": [
-        316,
-        256,
-        387,
-        565
-      ],
-      "house": [
-        500,
-        403,
-        624,
-        502
-      ]
-    },
-    "measurements": {
-      "1280": {
-        "tree": 309,
-        "house": 99,
-        "ratio": 3.121
-      },
-      "512": {
-        "tree": 124,
-        "house": 40,
-        "ratio": 3.1
-      }
-    }
+    "bytes": 176110,
+    "dimensions": [
+      1280,
+      720
+    ],
+    "sha256": "de05525b5b13a8b6183fe46a820151ad4d1b81db91f3e331c8889e3554e93b4d",
+    "tree_house_ratio": "Not applicable: wilderness location has no house used for scale measurement."
   }
 ]

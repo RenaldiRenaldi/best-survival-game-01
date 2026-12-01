@@ -86,10 +86,14 @@ test('Wildlife stays peaceful, wanders, flees and avoids obstacles',()=>{
 test('Quests persist through spending and only award once',()=>{
  const w=createWorld();stageShot('day',w);const s=w.state;assert(s.questDone[0]&&s.questDone[1]&&s.questDone[2]);s.inventory.wood=0;const score=s.score;tick(w,.1);assert(s.questDone[0]);assert.equal(s.score,score);assert.equal(questRows(s).length,10);
 });
-test('Four wide replays show fishing, real defense combat, concrete building, cooking and protected residents',()=>{
- for(const name of ['day','night','build','title']){const w=villageWorld();stageShot(name,w);const s=w.state;assert(!s.over);assert.equal(aliveVillagers(s),5);assert.equal(s.structures.filter(s=>s.kind==='house').length,6);assert.equal(wallRing(s),50);
- if(name==='night'){assert(s.raining&&!s.structures.find(s=>s.kind==='campfire').lit);assert(s.player.attack>0);assert(s.projectiles.some(a=>a.guard));assert(s.particles.some(p=>p.text==='ARROW −1'));assert(s.wolves.some(w=>w.alpha));assert([...s.wolves,...s.monsters].every(e=>!insideVillage(e)));assert(s.villagers.every(insideVillage));assert(!s.progress);}
- else if(name==='day')assert(s.fishing);else if(name==='build'){assert(s.buildOpen&&s.tools.stoneaxe);assert.equal(s.craftPage,1);assert(s.structures.some(w=>w.kind==='concrete'&&!w.perimeter));}else assert(s.cooking);}
+test('Four location replays preserve the village and use real defense, forest combat, fishing and wild cooking',()=>{
+ for(const name of ['night','forest','lake','title']){const w=villageWorld();stageShot(name,w);const s=w.state;assert(!s.over);assert.equal(aliveVillagers(s),5);assert.equal(s.structures.filter(s=>s.kind==='house').length,6);assert.equal(wallRing(s),50);
+ const real=createWorld().state.resources;assert.deepEqual(s.resources.map(r=>[r.x,r.y]),real.map(r=>[r.x,r.y]));assert.equal(!!s.camera.closeTrees,name==='forest'||name==='title');if(s.camera.closeTrees)assert(s.resources.filter(r=>r.shotTree).length>=3);
+ if(name==='night'){assert(s.raining&&!s.structures.find(s=>s.kind==='campfire').lit);assert(s.player.attack>0);assert(s.projectiles.some(a=>a.guard));assert(s.particles.some(p=>p.text==='ARROW −1'));assert(s.wolves.some(w=>w.alpha));assert([...s.wolves,...s.monsters].every(e=>!insideVillage(e)));assert(s.villagers.every(insideVillage));assert(!s.progress);assert.equal(s.camera.zoom,.57);}
+ else {assert(s.camera.zoom>.57);assert(!insideVillage(s.player));if(name==='forest'){assert(s.player.attack>0);assert(s.monsters.some(m=>m.health<m.maxHealth));assert(s.particles.some(p=>p.text==='−2'));assert(s.events.some(e=>e.type==='hit'));assert(!s.fishing&&!s.cooking);}
+ else if(name==='lake'){assert(s.fishing&&w.atFishingSpot());assert.equal(s.stats.fish,4);assert(s.particles.some(p=>p.text==='+1 Fish'));}
+ else {assert(s.cooking&&s.titleView);assert(!insideVillage(s.cooking.fire));assert(s.cooking.fire.builtAt>0&&w.fireLit(s.cooking.fire));assert.equal(s.stats.roasted,1);assert(s.particles.some(p=>p.text==='+1 Roast Fish'));}}
+ }
 });
 test('Three-day victory, two dawn drafts, final quest, loss and complete restart',()=>{
  const w=createWorld(),s=w.state;s.resources=[];s.structures.push({kind:'house',x:s.player.x,y:s.player.y});let drafts=0;
