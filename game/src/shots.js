@@ -16,15 +16,16 @@ export function stageShot(name, world) {
     if(s.gathered!==before+count) throw Error('Replay gathering failed');
   }
   function build(kind,x,y) {if(!world.chooseBuild(kind)||!world.place(x,y))throw Error('Replay build failed: '+kind);}
-  gather(0,20);gather(2,8);gather(3,4);
+  gather(0,24);gather(2,8);gather(3,4);
   walk(1240,930);build('campfire',1280,950);build('tent',1160,885);
+  tick(.3,{x:0,y:1});
   if(name==='build') {
-    build('wall',1285,795);walk(1390,930);tick(2);s.buildOpen=true;
+    build('wall',1285,795);walk(1390,1110);walk(1390,930);tick(.35);s.buildOpen=true;
     world.toast('BUILD YOUR REFUGE / A tent, a fire, a place to stay.');
   } else if(name==='night') {
-    walk(1330,1020);
+    walk(1330,930);
     while(nightAmount(s.time)<.98&&!s.over)tick(STEP);
-    tick(2);world.toast('THE PACK IS CLOSE / Keep the last light burning.');
+    tick(2);tick(.28,{x:1,y:1});world.attack();world.toast('DEFEND THE CAMP / Rain killed the fire. Hold off the pack.');
   } else if(name==='title') {
     s.titleView = true;
     walk(1390,930); world.interact(); tick(2.65);

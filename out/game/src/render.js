@@ -2,10 +2,10 @@ import { WIDTH, HEIGHT, CYCLE, ITEMS, RECIPES, HOME, distance, nightAmount, clam
 
 // A fixed logical viewport keeps every label and button readable on any desktop window.
 export function worldToScreen(x, y, state) {
-  return { x: 625 + (state.titleView ? 160 : 0) + (x - state.player.x) * .98, y: 423 + (y - state.player.y) * .74 };
+  return { x: 625 + (state.titleView ? 160 : 0) + (x - state.player.x) * .76, y: 423 + (y - state.player.y) * .57 };
 }
 export function screenToWorld(x, y, state) {
-  return { x: (x - 625) / .98 + state.player.x, y: (y - 423) / .74 + state.player.y };
+  return { x: (x - 625 - (state.titleView ? 160 : 0)) / .76 + state.player.x, y: (y - 423) / .57 + state.player.y };
 }
 
 /** All art is original canvas geometry: woodland layers, creatures, firelight and interface. */
@@ -79,6 +79,7 @@ export function createRenderer(canvas) {
       points.push([1280, 245]);
       path(points, night > .5 ? ['#3d405c', '#2b3c49', '#203d3d'][layer] : ['#9b7580', '#876c77', '#5b6559'][layer]);
     }
+    if(state.raining) { c.fillStyle='rgba(35,48,67,.72)';c.fillRect(0,0,1280,204);for(let i=0;i<13;i++)ellipse(i*110,135+Math.sin(i)*18,100,25,'rgba(53,67,84,.68)'); }
     if (state.titleView) {
       for (let layer=0;layer<3;layer++) {
         const points=[[0,224]];
@@ -120,7 +121,7 @@ export function createRenderer(canvas) {
     }
   }
   function pond(state) {
-    const p = worldToScreen(state.pond.x, state.pond.y, state), rx = state.pond.rx * .98, ry = state.pond.ry * .74;
+    const p = worldToScreen(state.pond.x, state.pond.y, state), rx = state.pond.rx * .76, ry = state.pond.ry * .57;
     ellipse(p.x, p.y, rx + 16, ry + 12, '#729164');
     ellipse(p.x, p.y, rx + 8, ry + 6, '#b2ae78');
     const g = c.createLinearGradient(p.x, p.y - ry, p.x, p.y + ry); g.addColorStop(0, '#397d81'); g.addColorStop(1, '#6eada0');
@@ -183,11 +184,12 @@ export function createRenderer(canvas) {
     for (let i = 0; i < 5; i++) ellipse(x + Math.sin(i * 2.4) * 19, y - 12 + Math.cos(i * 2) * 8, 18, 16, i % 2 ? '#467b49' : '#356344', '#315b3c', 1);
     if (resource.stock > 0) for (let i = 0; i < 9; i++) { const xx = x + Math.sin(i * 4.5) * 25, yy = y - 12 + Math.cos(i * 3) * 14; ellipse(xx, yy, 4, 4, '#cf6d70', '#783f50', 1); ellipse(xx - 1, yy - 1, 1.3, 1.3, '#ffd1a5'); }
   }
-  function fire(x, y, time, scale = 1) {
+  function fire(x, y, time, scale = 1, lit = true) {
     c.save(); c.translate(x, y); c.scale(scale, scale);
     ellipse(0, 2, 37, 15, 'rgba(32,41,28,.3)');
     for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; ellipse(Math.cos(a) * 29, Math.sin(a) * 11, 8, 6, i % 2 ? '#9ca494' : '#75887c', '#4d6359', 1.5); }
     line(-19, 1, 18, -11, '#664832', 10); line(-17, -11, 18, 2, '#a06e3e', 9);
+    if (!lit) { ellipse(3,-24,11,5,'rgba(180,194,202,.15)'); c.restore(); return; }
     glow(0, -21, 68, 'rgba(255,185,77,.3)');
     const flicker = Math.sin(time * 13) * 4;
     path([[-19, -9], [-21, -26], [-13, -43], [-9, -28], [3, -66 - flicker], [11, -45], [9, -34], [18, -43], [24, -22], [16, -8], [0, -3]], '#e77a32');
@@ -271,7 +273,7 @@ export function createRenderer(canvas) {
     c.save(); c.translate(pos.x, pos.y); c.scale(state.cooking && state.cooking.fire.x < p.x ? -2.1 : 2.1, 2.1);
     c.shadowColor = "#152c2d"; c.shadowBlur = 3; c.shadowOffsetY = 2;
     ellipse(0, 3, 22, 9, 'rgba(19,43,34,.34)');
-    if (p.hurt > 0 && Math.floor(p.hurt * 14) % 2) c.globalAlpha = .5;
+    if (p.hurt > 0 && Math.floor(p.hurt * 14) % 2) { c.shadowColor='#ffb7a2';c.shadowBlur=9; }
     const stride = Math.sin(p.walk) * 3;
     line(-7, -12, -8 - stride, 0, '#253d3d', 10); line(7, -12, 8 + stride, 0, '#253d3d', 10);
     line(-10 - stride, 1, -4 - stride, 1, '#243432', 5); line(5 + stride, 1, 13 + stride, 1, '#243432', 5);
@@ -296,6 +298,51 @@ export function createRenderer(canvas) {
     if (p.attack > 0) { c.beginPath(); c.arc(5, -27, 61, -.7, 1.2); c.strokeStyle = 'rgba(255,232,171,.7)'; c.lineWidth = 4; c.stroke(); }
     if (state.inventory.torch > 0) { line(-21, -18, -22, -42, '#6a4b32', 5); glow(-23, -49, 40, 'rgba(255,179,65,.4)'); path([[-29, -45], [-24, -63], [-17, -48], [-22, -41]], '#ffd577'); }
     c.restore();
+  }
+  function footprints(state) {
+    for(const f of state.footprints) {
+      const p=worldToScreen(f.x,f.y,state);
+      c.save();c.translate(p.x,p.y);c.rotate(f.angle);c.globalAlpha=Math.min(.7,f.life/4);
+      ellipse(0,0,2.3,3.5,'rgba(73,57,41,.72)');ellipse(3.5,2,1.2,1.8,'rgba(218,187,133,.72)');
+      c.restore();
+    }
+  }
+  function wildlife(a,state) {
+    const p=worldToScreen(a.x,a.y,state);
+    c.save();c.translate(p.x,p.y);c.scale(a.facing,1);
+    if(a.kind==='deer') {
+      ellipse(0,3,37,9,'rgba(25,40,29,.24)');
+      for(const [x,offset] of [[-23,0],[-13,1],[16,1],[26,0]]) line(x,-24,x+Math.sin(a.phase+offset)*4,1,'#644c37',5);
+      ellipse(0,-33,35,20,'#bf8c56','#594535',2.5);ellipse(-22,-31,9,11,'#ecd3a0');
+      path([[15,-37],[22,-70],[37,-67],[33,-30]],'#c79b65','#594535',2.5);
+      ellipse(34,-72,17,11,'#d8ad77','#594535',2);
+      ellipse(22,-83,12,5,'#c69e70','#594535');ellipse(42,-82,10,5,'#c69e70','#594535');
+      ellipse(45,-72,2,2,'#292f28');ellipse(50,-68,3,3,'#493d30');
+      for(const x of [25,38]) {line(x,-81,x-5,-107,'#60472e',3);line(x-3,-94,x-13,-102,'#60472e',3);line(x-5,-103,x+2,-112,'#60472e',3);}
+    } else {
+      ellipse(0,3,21,6,'rgba(25,40,29,.23)');
+      ellipse(0,-11,19,13,'#d7c6ad','#635c50',2);ellipse(-17,-12,6,6,'#f3ead5');
+      ellipse(14,-22,11,10,'#e8d9bf','#635c50',2);
+      ellipse(10,-40,4,15,'#e8d9bf','#635c50',2);ellipse(21,-39,4,14,'#e8d9bf','#635c50',2);
+      line(10,-49,11,-35,'#d89996',2);line(21,-48,21,-35,'#d89996',2);
+      ellipse(19,-24,2,2,'#30372e');ellipse(25,-19,2,2,'#a47b70');
+      ellipse(10,0,10,4,'#eaddc6','#635c50',1);
+    }
+    c.restore();
+  }
+  function rain(state) {
+    if(!state.raining) return;
+    c.fillStyle='rgba(47,71,91,.14)';c.fillRect(0,204,1280,430);
+    const tents=state.structures.filter(s=>s.kind==='tent').map(s=>worldToScreen(s.x,s.y,state));
+    const covered=(x,y)=>tents.some(t=>x>t.x-108&&x<t.x+115&&y>t.y-120&&y<t.y+10);
+    for(let i=0;i<190;i++) {
+      const x=(i*137.51+state.elapsed*115)%1320-20,y=125+(i*73.7+state.elapsed*480)%510;
+      if(!covered(x,y)&&!covered(x-9,y+23)&&!covered(x-4,y+12))line(x,y,x-9,y+23,'rgba(195,222,237,.57)',1.5);
+    }
+    for(let i=0;i<65;i++) {
+      const x=(i*173.71)%1280,y=235+(i*83.3)%389,t=(state.elapsed*2+i*.17)%1;
+      if(!covered(x,y)) {ellipse(x,y,3+t*9,1+t*3,'rgba(0,0,0,0)',`rgba(202,230,239,${(1-t)*.65})`,1);if(t<.4){line(x-3,y-2,x-6,y-6,'#b4d0d7',1);line(x+3,y-2,x+6,y-6,'#b4d0d7',1);}}
+    }
   }
   function wolf(w, state) {
     const p = worldToScreen(w.x, w.y, state);
@@ -330,9 +377,9 @@ export function createRenderer(canvas) {
       }
       const p = worldToScreen(state.player.x, state.player.y, state);
       hole(p.x, p.y - 20, state.inventory.torch ? 220 : 100, .25);
-      for (const s of state.structures) if (s.kind === 'campfire') { const pos = worldToScreen(s.x, s.y, state); hole(pos.x, pos.y - 15, 340 + Math.sin(state.elapsed * 13) * 9, .96); }
+      for (const s of state.structures) if (s.kind === 'campfire' && s.lit && !state.raining) { const pos = worldToScreen(s.x, s.y, state); hole(pos.x, pos.y - 15, 340 + Math.sin(state.elapsed * 13) * 9, .96); }
       c.drawImage(shade, 0, 0);
-      for (const s of state.structures) if (s.kind === 'campfire') {
+      for (const s of state.structures) if (s.kind === 'campfire' && s.lit && !state.raining) {
         const p = worldToScreen(s.x, s.y, state); glow(p.x, p.y - 30, 330 + Math.sin(state.elapsed * 13) * 9, 'rgba(255,174,76,.30)');
         for (let i = 0; i < 13; i++) {
           const x = p.x + Math.sin(i * 7.7 + state.elapsed * .3) * (80 + i * 7), y = p.y - 20 + Math.cos(i * 3.4 + state.elapsed * .6) * 62;
@@ -379,10 +426,10 @@ export function createRenderer(canvas) {
     panel(18,12,260,59); text('EMBERWILD',34,39,25,cream,'left','500','Georgia'); text('KEEP THE LAST LIGHT BURNING',35,58,10,gold);
     panel(290,12,524,59); bar('HEALTH',state.player.health,304,32,['#df5147','#ff9775']);bar('HUNGER',state.player.hunger,568,32,['#e68b2d','#ffdc72']);
     panel(826,12,218,59);text(state.elapsed>=CYCLE*3?'GOAL COMPLETE':'SURVIVE 3 DAYS',935,35,14,gold,'center','800');text(state.elapsed>=CYCLE*3?'Keep the fire burning':`Day ${Math.min(state.day,3)} / 3`,935,56,14,cream,'center');
-    panel(1056,12,206,59);text(`Day ${state.day} · ${night>.5?'NIGHT':'DUSK'}`,1159,39,18,cream,'center');text(night>.5?'KEEP THE FIRE BURNING':'THE LAST GOLDEN HOUR',1159,57,10,gold,'center');
+    panel(1056,12,206,59);text(`Day ${state.day} · ${night>.5?'NIGHT':'DUSK'}`,1159,39,18,cream,'center');text(state.raining?'RAIN · CAMPFIRES OUT':night>.5?'KEEP THE FIRE BURNING':'THE LAST GOLDEN HOUR',1159,57,10,gold,'center');
     if(state.toastLife>0) { panel(320,86,640,32);text(state.toast,640,107,14,gold,'center'); }
-    const sheltered=state.structures.some(s=>['tent','campfire'].includes(s.kind)&&distance(s,state.player)<220);
-    panel(22,582,250,42);text(sheltered?'SHELTERED':'FIND SHELTER',38,600,13,gold,'left','800');text(sheltered?'Tent & fire · rest with E · slower hunger':'Gather wood and stone before night',38,616,11,cream);
+    const sheltered=state.structures.some(s=>(s.kind==='tent'&&Math.abs(s.x-state.player.x)<100&&Math.abs(s.y-state.player.y)<60)||(!state.raining&&s.kind==='campfire'&&s.lit&&distance(s,state.player)<170));
+    panel(22,582,250,42);text(sheltered?'SHELTERED':'FIND SHELTER',38,600,13,gold,'left','800');text(state.raining?`RAIN · Warmth ${Math.ceil(state.player.warmth)}% · ${sheltered?'under cover':'seek a tent'}`:sheltered?'Dry shelter · rest with E · slower hunger':'Gather wood and stone before night',38,616,11,cream);
     if(state.wolves.length) {panel(1010,90,250,46);text(`${state.wolves.length} WOLVES NEARBY`,1135,110,14,gold,'center','800');text('Space / click · swing axe',1135,128,12,cream,'center');}
     panel(18,636,1244,74,'rgba(12,29,30,.96)');text('SUPPLIES',36,660,12,gold,'left','800');text(`${state.inventory.wood} wood · ${state.inventory.stone} stone`,36,682,16,cream);text('1–7 select / eat',36,699,11,muted);
     ITEMS.forEach((item,i)=> {const x=280+i*80;panel(x,642,74,62,state.selected===i?'#405b4e':'#1b3432',state.selected===i?gold:'#425a4b',7);text(i+1,x+8,655,10,gold);icon(item,x+25,666,item==='stone'?.42:.65);text(state.inventory[item]+(item==='fish'?state.roastFish:0),x+57,674,20,cream,'center','800');text(item==='fish'&&state.roastFish?'ROAST FISH':item.toUpperCase(),x+37,698,10,cream,'center','800');});
@@ -390,8 +437,10 @@ export function createRenderer(canvas) {
   }
   function interaction(state) {
     const fire = state.structures.find(s=>s.kind==='campfire' && distance(s,state.player)<110);
-    const canCook = fire && state.inventory.fish > 0 && !state.fishing;
-    if (!state.buildOpen && !state.wolves.length && (state.cooking || canCook)) {
+    const canCook = fire && fire.lit && !state.raining && state.inventory.fish > 0 && !state.fishing;
+    if (!state.buildOpen && !state.wolves.length && fire && (!fire.lit || state.raining)) {
+      panel(445,530,365,38);text(state.raining?'RAIN · FIRE OUT · SEEK TENT COVER':'E / CLICK · RELIGHT THE CAMPFIRE',627,555,14,gold,'center','700');
+    } else if (!state.buildOpen && !state.wolves.length && (state.cooking || canCook)) {
       panel(445,530,365,38);text(state.cooking?'COOKING · roasting fish over the fire':'E / CLICK · ROAST FISH AT THE FIRE',627,555,14,gold,'center','700');
     } else if (!state.buildOpen && !state.wolves.length && (state.fishing || distance(state.player,{x:state.pond.x-state.pond.rx-38,y:state.pond.y})<70)) {
       panel(445,530,365,38);text(state.fishing?'FISHING · wait for the bite…':'E / CLICK · FISH AT THE LAKE',627,555,15,gold,'center','700');
@@ -412,7 +461,7 @@ export function createRenderer(canvas) {
       const p = worldToScreen(state.pointer.x, state.pointer.y, state);
       c.beginPath(); c.ellipse(625, 423, 176, 133, 0, 0, Math.PI * 2); c.setLineDash([7, 8]); c.strokeStyle = 'rgba(247,224,149,.6)'; c.lineWidth = 2; c.stroke(); c.setLineDash([]);
       c.globalAlpha = .6;
-      if (state.placing === 'campfire') fire(p.x, p.y, state.elapsed);
+      if (state.placing === 'campfire') fire(p.x, p.y, state.elapsed, 1, !state.raining);
       else if (state.placing === 'tent') tent(p.x,p.y);
       else if (state.placing === 'wall') wall(p.x, p.y);
       else icon('torch', p.x, p.y);
@@ -435,6 +484,7 @@ export function createRenderer(canvas) {
     }
     for (const part of state.particles) {
       const p = worldToScreen(part.x, part.y, state);
+      if(part.text.startsWith('−')) { p.x+=155; p.y-=125; }
       c.globalAlpha = Math.min(1, part.life * 2);
       c.font = '700 20px sans-serif'; const w = c.measureText(part.text).width;
       panel(p.x - 14, p.y - 22, w + 28, 33, 'rgba(15,33,28,.85)', 'rgba(235,205,146,.3)', 10);
@@ -454,9 +504,9 @@ export function createRenderer(canvas) {
   function modal(state, screen) {
     c.fillStyle = 'rgba(8,21,29,.78)'; c.fillRect(0, 0, WIDTH, HEIGHT);
     panel(378, 194, 524, 320, '#162e2c', '#ab9d69', 16);
-    text(screen === 'paused' ? 'A moment of quiet' : 'The embers fade.', 640, 270, 39, cream, 'center', '500', 'Georgia');
+    text(screen === 'paused' ? 'A moment of quiet' : state.won ? 'Three dawns. Still standing.' : 'The embers fade.', 640, 270, 39, cream, 'center', '500', 'Georgia');
     text(screen === 'paused' ? 'The wilderness can wait.' : `Days survived: ${state.day}  ·  Score: ${state.score + Math.floor(state.elapsed)}`, 640, 318, 18, gold, 'center');
-    text(screen === 'paused' ? 'E gather  ·  B build  ·  3 / 4 eat  ·  Space attack' : `${state.gathered} supplies gathered  ·  ${state.kills} wolves defeated`, 640, 360, 14, muted, 'center');
+    text(screen === 'paused' ? 'E interact  ·  B build  ·  3 / 4 / 7 eat  ·  Space attack' : `${state.gathered} supplies gathered  ·  ${state.kills} wolves defeated`, 640, 360, 14, muted, 'center');
     panel(459, 408, 362, 57, '#c8a66a', '#e7ce90', 8);
     text(screen === 'paused' ? 'P / ESC TO RETURN' : 'PRESS R TO RESTART', 640, 444, 16, '#19372f', 'center', '800');
   }
@@ -464,29 +514,34 @@ export function createRenderer(canvas) {
     c.clearRect(0, 0, WIDTH, HEIGHT);
     const night = nightAmount(state.time);
     sky(state, night);
-    ground(state); pond(state);
+    ground(state); pond(state); footprints(state);
     c.save();
-    const objects = [...state.resources.map(r => ({ ...r, type: 'resource' })), ...state.structures.map(r => ({ ...r, type: 'structure' })), ...state.wolves.map(r => ({ ...r, type: 'wolf' })), { ...state.player, type: 'player' }].sort((a, b) => a.y - b.y);
+    const objects = [...state.resources.map(r => ({ ...r, type: 'resource' })), ...state.structures.map(r => ({ ...r, type: 'structure' })), ...state.wolves.map(r => ({ ...r, type: 'wolf' })), ...state.wildlife.map(r => ({...r,type:'wildlife'})), { ...state.player, type: 'player' }].sort((a, b) => a.y - b.y);
     const visibleTrees=[];
     for (const object of objects) {
       const p = worldToScreen(object.x, object.y, state);
-      if (p.x < -140 || p.x > WIDTH + 140 || p.y < 170 || p.y > HEIGHT + 180) continue;
+      if (p.x < -140 || p.x > WIDTH + 140 || p.y < 230 || p.y > HEIGHT + 180) continue;
       if (object.type === 'player') continue;
-      else if (object.type === 'wolf') wolf(object, state);
-      else if (object.type === 'structure') { if (object.kind === 'wall') wall(p.x, p.y); else if(object.kind==='tent') tent(p.x,p.y); else fire(p.x, p.y, state.elapsed); }
+      else if (object.type === 'wildlife') wildlife(object,state);
+      else if (object.type === 'wolf') continue;
+      else if (object.type === 'structure') { if (object.kind === 'wall') wall(p.x, p.y); else if(object.kind==='tent') tent(p.x,p.y); else fire(p.x, p.y, state.elapsed, 1, object.lit && !state.raining); }
       else if (object.kind === 'tree') {
-        const left=p.x-202,right=p.x+88,top=p.y-424,bottom=p.y+68;
+        const left=p.x-202,right=p.x+88,top=p.y-424,bottom=p.y+40;
         const nearPlayer=Math.abs(p.x-worldToScreen(state.player.x,state.player.y,state).x)<125&&p.y>270&&top<440;
-        if(left>18&&right<1262&&top>122&&bottom<635&&!nearPlayer&&!(state.titleView&&left<555)&&!(state.buildOpen&&right>925&&bottom>214)&&!visibleTrees.some(t=>Math.abs(t.x-p.x)<185)) {tree(object,p.x,p.y,state.elapsed);visibleTrees.push(p);}
+        if(left>18&&right<1262&&top>122&&bottom<635&&!nearPlayer&&!(state.titleView&&left<555)&&!(state.buildOpen&&right>925&&bottom>214)&&!visibleTrees.some(t=>Math.abs(t.x-p.x)<185)) {tree(object,p.x,p.y,state.elapsed);visibleTrees.push(p);} else {
+          ellipse(p.x,p.y+3,20,7,'rgba(39,53,34,.22)');
+          path([[p.x-13,p.y],[p.x-13,p.y-12],[p.x+13,p.y-12],[p.x+13,p.y]],'#81613e','#4c4c32',1.5);
+          ellipse(p.x,p.y-12,13,5,'#c39e65','#615133',1.5);ellipse(p.x,p.y-12,7,2.5,'rgba(0,0,0,0)','#9b7b4e',1);
+        }
       }
       else if (object.kind === 'rock') rock(object, p.x, p.y);
       else bush(object, p.x, p.y);
     }
     for (const drop of state.drops) { const p = worldToScreen(drop.x, drop.y, state); glow(p.x, p.y, 32, 'rgba(235,200,112,.25)'); icon('meat', p.x, p.y, .7); }
     c.restore();
-    player(state); fishing(state);
-    cooking(state);
+    for (const w of state.wolves) wolf(w,state);
     lighting(state, night);
+    player(state); fishing(state); cooking(state); rain(state);
     if (screen === 'title') title(state);
     else { interaction(state); hud(state, night); if (screen !== 'play') modal(state, screen); }
   }

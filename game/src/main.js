@@ -48,10 +48,11 @@ if (params.has('shot')) {
           const point = screenToWorld(x, y, world.state); world.place(point.x, point.y);
         } else {
           const point = screenToWorld(x, y, world.state);
-          if (world.interact()) continue;
+          const enemy = world.state.wolves.find(w => Math.hypot(w.x-point.x,w.y-point.y)<85 && Math.hypot(w.x-world.state.player.x,w.y-world.state.player.y)<92);
           const r = world.nearestResource();
-          if (r && Math.hypot(point.x - r.x, point.y - r.y) < 90) clickGather = .8;
-          else world.attack();
+          if (enemy) world.attack();
+          else if (r && Math.hypot(point.x - r.x, point.y - r.y) < 90) clickGather = .8;
+          else if (!world.interact()) world.attack();
         }
       }
     }
@@ -67,7 +68,7 @@ if (params.has('shot')) {
         const controls = input.direction();
         controls.gather ||= clickGather > 0; clickGather -= STEP;
         world.step(STEP, controls); accumulator -= STEP;
-        if (world.state.over) { screen = 'over'; status.textContent = 'Your journey ended. Press R to restart.'; break; }
+        if (world.state.over) { screen = 'over'; status.textContent = world.state.won ? 'Three days survived! Press R to play again.' : 'Your journey ended. Press R to restart.'; break; }
       }
     } else accumulator = 0;
     renderer.draw(world.state, screen);
