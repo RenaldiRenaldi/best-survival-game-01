@@ -1,4 +1,8 @@
 import { WIDTH, HEIGHT, CYCLE, ITEMS, RECIPES, HOME, distance, nightAmount, clamp } from './config.js';
+import { drawParticles } from './particles.js';
+import { shakeOffset } from './feel.js';
+import { UPGRADES, TOOLS, toolName, packUsed, packCapacity } from './progression.js';
+import { questRows } from './quests.js';
 
 // A fixed logical viewport keeps every label and button readable on any desktop window.
 export function worldToScreen(x, y, state) {
@@ -178,6 +182,7 @@ export function createRenderer(canvas) {
     path([[x - 23, y - 26], [x - 5, y - 38], [x + 19, y - 29], [x + 5, y - 17]], '#bfcbc0');
     path([[x + 5, y - 17], [x + 19, y - 29], [x + 32, y - 4], [x + 18, y + 6]], '#6d8681');
     line(x - 17, y - 14, x - 5, y - 18, '#d0d3bb', 2);
+    if(resource.kind==='iron'&&resource.stock>0){for(const [dx,dy]of[[-12,-17],[9,-25],[18,-7]])path([[x+dx-4,y+dy-7],[x+dx+8,y+dy-3],[x+dx,y+dy+6]],'#a2d5de','#365c6a',2);}
   }
   function bush(resource, x, y) {
     ellipse(x, y + 1, 33, 11, 'rgba(28,63,35,.23)');
@@ -222,6 +227,29 @@ export function createRenderer(canvas) {
     line(x-26,y-111,x-126,y+16,'#e4ce9b',1.5); line(x+56,y-103,x+135,y+10,'#e4ce9b',1.5);
     line(x+110,y-8,x+110,y-82,'#4e4535',4);
     panel(x+100,y-78,21,27,'#f8c96d','#67513a',4); glow(x+110,y-66,80,'rgba(255,191,91,.25)');
+  }
+  function utility(s,x,y){
+    ellipse(x,y+4,40,11,'rgba(27,43,30,.25)');
+    if(s.kind==='snare'){
+      ellipse(x,y,24,10,'rgba(0,0,0,0)','#ceb27a',3);line(x+20,y,x+25,y-41,'#876944',5);line(x+25,y-41,x-10,y-32,'#dabd80',2);line(x-10,y-32,x-10,y,'#d6c59e',1.5);if(s.ready)icon('meat',x,y-18,.6);
+    }else if(s.kind==='spike'){
+      for(let i=0;i<5;i++)path([[x-35+i*15,y+2],[x-29+i*15,y-(s.charges===0?11:32)],[x-22+i*15,y+3]],'#c99e61','#554a34',2);
+      line(x-37,y,x+38,y,'#6a5136',5);text(`${s.charges??3} / 3`,x,y+22,11,gold,'center');
+    }else if(s.kind==='rack'){
+      line(x-30,y,x-24,y-65,'#755939',6);line(x+30,y,x+24,y-65,'#755939',6);line(x-29,y-61,x+28,y-61,'#d5b881',4);
+      for(let i=0;i<4;i++){line(x-18+i*12,y-60,x-18+i*12,y-31,'#c6ae7b',1);ellipse(x-18+i*12,y-30,5,7,s.ready?'#d7a565':'#b97e72','#6a493e',1);}
+      if(s.timer>0||s.ready)text(s.ready?'DRIED FOOD':'DRYING',x,y-79,11,gold,'center','800');
+    }else if(s.kind==='chest'){
+      path([[x-33,y],[x-33,y-32],[x+28,y-32],[x+35,y-23],[x+35,y],[x-33,y]],'#966f42','#4a4533',2);path([[x-33,y-32],[x-24,y-42],[x+35,y-42],[x+28,y-32]],'#c19b63','#4a4533',2);line(x-18,y-39,x-18,y,'#d3b780',4);line(x+17,y-38,x+17,y,'#d3b780',4);panel(x-5,y-24,11,13,'#e3ca8a','#615337',2);
+      if(s.storage)text(`${Object.values(s.storage).reduce((a,b)=>a+b,0)} STORED`,x,y-55,10,gold,'center');
+    }else if(s.kind==='workbench'){
+      line(x-29,y,x-25,y-43,'#73563a',7);line(x+29,y,x+25,y-43,'#73563a',7);path([[x-41,y-42],[x-27,y-55],[x+37,y-55],[x+42,y-42]],'#c6a16c','#5b4934',2);line(x-40,y-40,x+40,y-40,'#86613c',8);path([[x-10,y-55],[x-12,y-72],[x+17,y-72],[x+23,y-63],[x+8,y-61],[x+8,y-55]],'#96aeb0','#415655',2);text('WORKBENCH',x,y-84,11,gold,'center','800');
+    }
+  }
+  function boar(b,state){
+    const p=worldToScreen(b.x,b.y,state);if(p.x<0||p.x>1280||p.y<230||p.y>625)return;
+    if(b.mode==='windup'){line(p.x,p.y,p.x+b.vx*150,p.y+b.vy*100,'rgba(242,136,98,.65)',13);text('CHARGE!',p.x,p.y-70,13,'#ffbd90','center','800');}
+    c.save();c.translate(p.x,p.y);c.scale(b.facing,1);ellipse(0,4,42,11,'rgba(28,29,29,.3)');for(const x of [-23,-10,16,28])line(x,-15,x+Math.sin(b.phase+x)*3,2,'#453d36',7);ellipse(0,-24,38,23,'#8c7057','#483f36',3);path([[-28,-36],[-18,-53],[-10,-40],[0,-53],[7,-40],[20,-35]],'#554a3e');ellipse(33,-24,20,17,'#a08365','#483f36',2);ellipse(49,-23,11,10,'#bf9d7a','#483f36',2);path([[30,-37],[28,-54],[41,-42]],'#675140','#483f36',2);line(45,-16,51,-5,'#f1dfb5',4);line(51,-5,55,-15,'#f1dfb5',3);ellipse(39,-30,2,2,'#291f1a');c.restore();
   }
   function fishing(state) {
     if (!state.fishing) return;
@@ -292,10 +320,14 @@ export function createRenderer(canvas) {
     const swing = p.attack > 0 ? Math.sin(p.attack / .28 * Math.PI) * 1.7 : state.progress > 0 ? Math.sin(state.elapsed * 14) * .65 : -.22;
     line(11, -33, 22, -24, '#d99954', 8); ellipse(23, -25, 4, 4, '#efd0a0');
     if (state.cooking) { line(23,-25,30,-29,'#e7bd75',3); }
-    else if (!state.fishing && !chopping) axe(26, -28, .25 + swing);
+    else if (!state.fishing && !chopping) {
+      if(state.tools.spear){line(24,8,33,-74,'#9b7848',5);path([[33,-87],[25,-68],[38,-66]],'#dce5db','#3d5554',2);}
+      else {axe(26, -28, .25 + swing);if(state.tools.ironaxe||state.tools.stoneaxe)line(28,-52,42,-49,state.tools.ironaxe?'#adf3f2':'#c0bba7',4);}
+    }
     else if (state.fishing) { line(23,-25,35,-46,'#e7bd75',3); }
     if (p.attack > 0) { c.beginPath(); c.arc(5, -27, 61, -.7, 1.2); c.strokeStyle = 'rgba(255,232,171,.7)'; c.lineWidth = 4; c.stroke(); }
-    if (state.inventory.torch > 0) { line(-21, -18, -22, -42, '#6a4b32', 5); glow(-23, -49, 40, 'rgba(255,179,65,.4)'); path([[-29, -45], [-24, -63], [-17, -48], [-22, -41]], '#ffd577'); }
+    if (state.inventory.torch > 0) { line(-21, -18, -22, -42, '#6a4b32', 5);if(!state.raining){glow(-23, -49, 40, 'rgba(255,179,65,.4)'); path([[-29, -45], [-24, -63], [-17, -48], [-22, -41]], '#ffd577');} }
+    if(state.tools.lantern){line(-20,-22,-27,-11,'#d6bb80',2);panel(-33,-12,15,20,'#efca78','#655638',3);glow(-26,-2,70,'rgba(255,202,114,.2)');}
     c.restore();
     if(chopping) {
       const t=worldToScreen(state.target.x,state.target.y,state);
@@ -360,9 +392,9 @@ export function createRenderer(canvas) {
   }
   function wolf(w, state) {
     const p = worldToScreen(w.x, w.y, state);
-    c.save(); c.translate(p.x, p.y); c.scale(w.facing, 1);
+    c.save(); c.translate(p.x, p.y); c.scale(w.facing*(w.alpha?1.6:1),w.alpha?1.6:1);
     ellipse(0, 4, 32, 9, 'rgba(14,31,31,.4)');
-    const fur = w.hurt > 0 ? '#b2a18f' : '#809492', dark = '#344e54';
+    const fur = w.hurt > 0 ? '#efd3bd' : w.alpha?'#bbc7d0':'#809492', dark = w.alpha?'#384450':'#344e54';
     const stride = Math.sin(w.phase) * 5;
     line(-17, -10, -20 - stride, 2, dark, 6); line(15, -10, 19 + stride, 2, dark, 6);
     line(-7, -10, -4 + stride, 2, '#a6aca0', 5); line(22, -12, 25 - stride, 1, '#a6aca0', 5);
@@ -377,7 +409,8 @@ export function createRenderer(canvas) {
     line(32, -14, 44, -14, '#253a40', 2); line(39, -14, 39, -10, '#f4e9c8', 2);
     glow(32, -29, 13, 'rgba(255,193,70,.34)'); ellipse(32, -29, 3.5, 2.5, '#ffce55'); ellipse(33, -29, 1, 2, '#243840');
     c.restore();
-    if (w.health < 3) { panel(p.x - 22, p.y - 64, 44, 6, '#293b3e', '#768b78', 3); c.fillStyle = '#e4a47c'; c.fillRect(p.x - 20, p.y - 62, 40 * w.health / 3, 2); }
+    if(w.alpha){text('ALPHA',p.x,p.y-91,13,'#ffddad','center','800');}
+    else if (w.health < 3) { panel(p.x - 22, p.y - 64, 44, 6, '#293b3e', '#768b78', 3); c.fillStyle = '#e4a47c'; c.fillRect(p.x - 20, p.y - 62, 40 * w.health / 3, 2); }
   }
   function lighting(state, night) {
     if (night > 0) {
@@ -390,11 +423,11 @@ export function createRenderer(canvas) {
         light.fillStyle = g; light.fillRect(x - radius, y - radius, radius * 2, radius * 2);
       }
       const p = worldToScreen(state.player.x, state.player.y, state);
-      hole(p.x, p.y - 20, state.inventory.torch ? 220 : 100, .25);
-      for (const s of state.structures) if (s.kind === 'campfire' && s.lit && !state.raining) { const pos = worldToScreen(s.x, s.y, state); hole(pos.x, pos.y - 15, 340 + Math.sin(state.elapsed * 13) * 9, .96); }
+      hole(p.x, p.y - 20, state.tools.lantern?145:state.inventory.torch&&!state.raining?110:100,state.tools.lantern||state.inventory.torch&&!state.raining?.8:.25);
+      for (const s of state.structures) if (s.kind === 'campfire' && s.lit && !state.raining) { const pos = worldToScreen(s.x, s.y, state); hole(pos.x, pos.y - 15, 130 + Math.sin(state.elapsed * 13) * 5, .96); }
       c.drawImage(shade, 0, 0);
       for (const s of state.structures) if (s.kind === 'campfire' && s.lit && !state.raining) {
-        const p = worldToScreen(s.x, s.y, state); glow(p.x, p.y - 30, 330 + Math.sin(state.elapsed * 13) * 9, 'rgba(255,174,76,.30)');
+        const p = worldToScreen(s.x, s.y, state); glow(p.x, p.y - 30, 130 + Math.sin(state.elapsed * 13) * 5, 'rgba(255,174,76,.30)');
         for (let i = 0; i < 13; i++) {
           const x = p.x + Math.sin(i * 7.7 + state.elapsed * .3) * (80 + i * 7), y = p.y - 20 + Math.cos(i * 3.4 + state.elapsed * .6) * 62;
           glow(x, y, 9, 'rgba(242,232,129,.23)'); ellipse(x, y, 1.8, 1.8, '#e9dc89');
@@ -428,6 +461,8 @@ export function createRenderer(canvas) {
     else if (kind === 'tent') { c.scale(.2,.2); tent(0,20); }
     else if (kind === 'campfire') fire(0, 12, 1, .5);
     else if (kind === 'wall') { c.scale(.45, .45); wall(0, 20); }
+    else if(kind==='lantern'){panel(-11,-15,22,30,'#e5bf75','#655638',4);line(-7,-16,-5,-24,gold,2);line(-5,-24,7,-24,gold,2);}
+    else if(['snare','spike','rack','chest','workbench'].includes(kind)){c.scale(.45,.45);utility({kind},0,8);}
     c.restore();
   }
   function bar(label, value, x, y, color) {
@@ -437,32 +472,49 @@ export function createRenderer(canvas) {
     c.beginPath(); c.roundRect(x + 2, y + 11, Math.max(0, 221 * value / 100), 14, 5); c.fillStyle = g; c.fill();
   }
   function hud(state, night) {
+    quests(state);
+    panel(18,86,260,32);text(state.audioOn?'M  SOUND ON · SYNTH AMBIENCE':'M  SOUND · PRESS TO ENABLE',148,107,12,gold,'center','700');
     panel(18,12,260,59); text('EMBERWILD',34,39,25,cream,'left','500','Georgia'); text('KEEP THE LAST LIGHT BURNING',35,58,10,gold);
     panel(290,12,524,59); bar('HEALTH',state.player.health,304,32,['#df5147','#ff9775']);bar('HUNGER',state.player.hunger,568,32,['#e68b2d','#ffdc72']);
     panel(826,12,218,59);text(state.elapsed>=CYCLE*3?'GOAL COMPLETE':'SURVIVE 3 DAYS',935,35,14,gold,'center','800');text(state.elapsed>=CYCLE*3?'Keep the fire burning':`Day ${Math.min(state.day,3)} / 3`,935,56,14,cream,'center');
     panel(1056,12,206,59);text(`Day ${state.day} · ${night>.5?'NIGHT':'DUSK'}`,1159,39,18,cream,'center');text(state.raining?'RAIN · CAMPFIRES OUT':night>.5?'KEEP THE FIRE BURNING':'THE LAST GOLDEN HOUR',1159,57,10,gold,'center');
-    if(state.toastLife>0) { panel(320,86,640,32);text(state.toast,640,107,14,gold,'center'); }
+    if(state.feel.banner?.life>0) {panel(320,79,640,49);text(state.feel.banner.title,640,99,18,gold,'center','800');text(state.feel.banner.detail,640,119,12,cream,'center');}
+    else if(state.toastLife>0) { panel(320,86,640,32);text(state.toast,640,107,14,gold,'center'); }
     const sheltered=state.structures.some(s=>(s.kind==='tent'&&Math.abs(s.x-state.player.x)<100&&Math.abs(s.y-state.player.y)<60)||(!state.raining&&s.kind==='campfire'&&s.lit&&distance(s,state.player)<170));
-    panel(22,582,250,42);text(sheltered?'SHELTERED':'FIND SHELTER',38,600,13,gold,'left','800');text(state.raining?`RAIN · Warmth ${Math.ceil(state.player.warmth)}% · ${sheltered?'under cover':'seek a tent'}`:sheltered?'Dry shelter · rest with E · slower hunger':'Gather wood and stone before night',38,616,11,cream);
+    panel(22,582,250,42);text(sheltered?'SHELTERED':state.lightSafe?'LAST LIGHT · SAFE GROUND':'DARK GROUND · STAY ALERT',38,600,12,gold,'left','800');text(state.raining?`RAIN · Warmth ${Math.ceil(state.player.warmth)}% · ${sheltered?'under cover':'seek a tent'}`:sheltered?'Dry shelter · rest with E · slower hunger':'Light repels wolves · darkness chills',38,616,11,cream);
     if(state.wolves.length) {panel(1010,90,250,46);text(`${state.wolves.length} WOLVES NEARBY`,1135,110,14,gold,'center','800');text('Space / click · swing axe',1135,128,12,cream,'center');}
     panel(18,636,1244,74,'rgba(12,29,30,.96)');text('SUPPLIES',36,660,12,gold,'left','800');text(`${state.inventory.wood} wood · ${state.inventory.stone} stone`,36,682,16,cream);text('1–7 select / eat',36,699,11,muted);
-    ITEMS.forEach((item,i)=> {const x=280+i*80;panel(x,642,74,62,state.selected===i?'#405b4e':'#1b3432',state.selected===i?gold:'#425a4b',7);text(i+1,x+8,655,10,gold);icon(item,x+25,666,item==='stone'?.42:.65);text(state.inventory[item]+(item==='fish'?state.roastFish:0),x+57,674,20,cream,'center','800');text(item==='fish'&&state.roastFish?'ROAST FISH':item.toUpperCase(),x+37,698,10,cream,'center','800');});
-    text('E interact',946,661,13,cream);text('P pause',946,687,12,muted);panel(1100,646,145,52,'#dabb80','#efd79c',7);text('B  BUILD',1172,679,18,'#18332d','center','800');
+    ITEMS.forEach((item,i)=> {const x=280+i*80;panel(x,642,74,62,state.selected===i?'#405b4e':'#1b3432',state.selected===i?gold:'#425a4b',7);text(i+1,x+8,655,10,gold);icon(item,x+25,666,item==='stone'?.42:.65);text(state.inventory[item]+(item==='fish'?state.roastFish:item==='berries'?state.driedBerries:0),x+57,674,20,cream,'center','800');text(item==='fish'&&state.roastFish?'ROAST FISH':item==='berries'&&state.driedBerries?'DRIED':item.toUpperCase(),x+37,698,10,cream,'center','800');});
+    text('E interact',946,661,13,cream);text('P pause',946,687,12,muted);panel(1100,646,145,52,'#dabb80','#efd79c',7);text('B  CRAFT',1172,679,18,'#18332d','center','800');
+    panel(18,386,230,89);text(toolName(state),32,407,14,gold,'left','800');text(`${state.inventory.iron} iron · ${state.inventory.pelt} Alpha Pelt`,32,427,12,cream);text(`Pack ${packUsed(state)}/${packCapacity(state)} · ${Object.values(state.upgrades).reduce((a,b)=>a+b,0)} dawn upgrades`,32,446,12,cream);text(`${state.tools.spear?'SPEAR EQUIPPED':'B → TAB: FORGE TOOLS'}${state.tools.cloak?' · CLOAK':''}${state.tools.lantern?' · LAMP':''}`,32,465,10,gold);
+    const alpha=state.wolves.find(w=>w.alpha);
+    if(alpha){panel(477,140,330,43,'rgba(28,23,32,.95)','#c99879');text('ALPHA WOLF · NIGHT 3',491,157,12,'#ffcca5','left','800');text(`${alpha.health} / 10`,794,157,12,cream,'right','800');c.fillStyle='#472e37';c.fillRect(491,165,302,7);c.fillStyle='#dc987f';c.fillRect(491,165,302*Math.max(0,alpha.health)/10,7);}
+  }
+  function quests(state,titleView=false){
+    const rows=questRows(state),done=rows.filter(q=>q.done).length;
+    const x=titleView?24:18,y=titleView?485:142,w=titleView?470:230;
+    panel(x,y,w,titleView?208:230,'rgba(11,29,30,.94)','#687d69');text(`SURVIVAL JOURNAL  ${done} / 8`,x+14,y+24,13,gold,'left','800');
+    rows.forEach((q,i)=>{const col=titleView?Math.floor(i/4):0,row=titleView?i%4:i,px=x+14+col*232,py=y+49+row*(titleView?38:24);text(q.done?'✓':'○',px,py,14,q.done?'#c8eca0':muted);text(q.name,px+19,py,14,q.done?'#d0e5b7':cream);text(`${q.value}/${q.goal}`,px+(titleView?203:202),py,12,gold,'right');});
+  }
+  function draft(state){
+    panel(925,214,325,406,'rgba(12,30,32,.98)','#ddbd81',14);
+    text(`DAWN ${state.pendingDraft.day} · PICK 1 OF 3`,942,246,18,gold,'left','800');text('TIME PAUSED · YOUR NEXT SURVIVAL EDGE',942,269,10,cream);
+    state.pendingDraft.choices.forEach((id,i)=>{const u=UPGRADES.find(u=>u.id===id),y=305+i*95;panel(938,y,302,82,'#2b483e','#98ad83',9);text(`${i+1}`,955,y+29,18,gold,'left','800');text(u.name,983,y+28,20,cream,'left','600','Georgia');text(u.detail,955,y+53,12,gold);text('Click card or press '+(i+1),955,y+71,10,muted);});
   }
   function interaction(state) {
     const fire = state.structures.find(s=>s.kind==='campfire' && distance(s,state.player)<110);
     const canCook = fire && fire.lit && !state.raining && state.inventory.fish > 0 && !state.fishing;
     if (!state.buildOpen && !state.wolves.length && fire && (!fire.lit || state.raining)) {
-      panel(445,530,365,38);text(state.raining?'RAIN · FIRE OUT · SEEK TENT COVER':'E / CLICK · RELIGHT THE CAMPFIRE',627,555,14,gold,'center','700');
+      panel(445,582,365,42);text(state.raining?'RAIN · FIRE OUT · SEEK TENT COVER':'E / CLICK · RELIGHT THE CAMPFIRE',627,608,14,gold,'center','700');
     } else if (!state.buildOpen && !state.wolves.length && (state.cooking || canCook)) {
-      panel(445,530,365,38);text(state.cooking?'COOKING · roasting fish over the fire':'E / CLICK · ROAST FISH AT THE FIRE',627,555,14,gold,'center','700');
+      panel(445,582,365,42);text(state.cooking?'COOKING · roasting fish over the fire':'E / CLICK · ROAST FISH AT THE FIRE',627,608,14,gold,'center','700');
     } else if (!state.buildOpen && !state.wolves.length && (state.fishing || distance(state.player,{x:state.pond.x-state.pond.rx-38,y:state.pond.y})<70)) {
-      panel(445,530,365,38);text(state.fishing?'FISHING · wait for the bite…':'E / CLICK · FISH AT THE LAKE',627,555,15,gold,'center','700');
+      panel(445,582,365,42);text(state.fishing?'FISHING · wait for the bite…':'E / CLICK · FISH AT THE LAKE',627,608,15,gold,'center','700');
     }
     if (!canCook && !state.cooking && (!state.wolves.length || state.progress>0) && !state.fishing && state.target && !state.buildOpen && !state.placing) {
       const r = state.target, p = worldToScreen(r.x, r.y, state);
       c.beginPath(); c.ellipse(p.x, p.y + 4, r.kind === 'tree' ? 36 : 38, 15, 0, 0, Math.PI * 2); c.strokeStyle = '#ebd68f'; c.lineWidth = 2; c.setLineDash([4, 5]); c.stroke(); c.setLineDash([]);
-      const label = r.kind === 'tree' ? 'CHOP TREE' : r.kind === 'rock' ? 'MINE STONE' : 'PICK BERRIES';
+      const label = r.kind === 'tree' ? 'CHOP TREE' : r.kind === 'rock' ? 'MINE STONE' : r.kind==='iron'?'MINE IRON':'PICK BERRIES';
       const x = state.camera?.x ?? 625, y = state.camera ? 590 : 475;
       panel(x - 95, y, 190, 41, 'rgba(14,33,29,.92)', '#a4ac73', 20);
       text('E', x - 64, y + 27, 19, gold, 'center', '700'); text(label, x - 43, y + 25, 12, cream, 'left', '700');
@@ -477,27 +529,29 @@ export function createRenderer(canvas) {
       if (state.placing === 'campfire') fire(p.x, p.y, state.elapsed, 1, !state.raining);
       else if (state.placing === 'tent') tent(p.x,p.y);
       else if (state.placing === 'wall') wall(p.x, p.y);
+      else if(['snare','spike','rack','chest','workbench'].includes(state.placing))utility({kind:state.placing},p.x,p.y);
+      else if(state.placing==='lantern')icon('lantern',p.x,p.y,1);
       else icon('torch', p.x, p.y);
       c.globalAlpha = 1;
       panel(451, 544, 378, 36); text('CLICK TO PLACE  ·  ESC TO CANCEL', 640, 568, 12, gold, 'center', '700');
     }
     if (state.buildOpen) {
       panel(925, 214, 325, 406, 'rgba(13,31,29,.97)', '#9a9566', 14);
-      text('Make a place to stay', 943, 246, 20, cream, 'left', '500', 'Georgia');
-      text('SELECT A RECIPE, THEN PLACE ON THE GROUND', 943, 264, 9, gold, 'left', '700');
-      RECIPES.forEach((r, i) => {
-        const y = 281 + i * 82, afford = Object.entries(r.cost).every(([k, v]) => state.inventory[k] >= v);
+      text(state.craftTab==='tools'?'Forge your next advantage':'Make a place to stay', 943, 246, 20, cream, 'left', '500', 'Georgia');
+      text(`TAB: CAMP 10 / TOOLS 4${state.craftTab==='camp'?` · ${state.craftPage+1}/3`:''}`, 943, 264, 10, gold, 'left', '700');text('NEXT ›',1216,264,10,gold,'center','800');
+      (state.craftTab==='tools'?TOOLS:RECIPES.slice(state.craftPage*4,state.craftPage*4+4)).forEach((r, i) => {
+        const y = 281 + i * 82, unlocked=r.kind!=='ironaxe'||(state.tools.stoneaxe&&state.structures.some(s=>s.kind==='workbench')),afford = Object.entries(r.cost).every(([k, v]) => state.inventory[k] >= v)&&unlocked&&!state.tools[r.kind]&&(r.kind!=='cloak'||state.alphaDefeated);
         panel(936, y, 302, 74, afford ? '#2d4537' : '#21372f', afford ? '#8f9863' : '#405547', 9);
-        icon(r.kind, 960, y + 40, .85);
+        if(state.craftTab==='tools') {if(r.kind.includes('axe'))axe(958,y+45,.2);else if(r.kind==='spear'){line(955,y+56,965,y+14,cream,3);path([[967,y+8],[958,y+20],[970,y+23]],gold);}else text('◆',958,y+45,28,gold,'center');}
+        else icon(r.kind, 960, y + 40, .85);
         text(r.name, 991, y + 25, 16, afford ? cream : muted, 'left', '600');
-        text(r.detail, 991, y + 44, 10, muted);
+        text(!unlocked?'Needs Stone Axe + Workbench':r.detail, 991, y + 44, 10, muted);
         text(Object.entries(r.cost).map(([k, v]) => `${v} ${k}`).join(' + '), 991, y + 64, 12, afford ? gold : '#b29276', 'left', '600');
-        text(r.key, 1213, y + 27, 11, gold, 'center', '700');
+        text(state.tools[r.kind]?'✓':r.key??i+1, 1213, y + 27, 11, gold, 'center', '700');
       });
     }
     for (const part of state.particles) {
       const p = worldToScreen(part.x, part.y, state);
-      if(part.text.startsWith('−')) { p.x+=155; p.y-=125; }
       c.globalAlpha = Math.min(1, part.life * 2);
       c.font = '700 20px sans-serif'; const w = c.measureText(part.text).width;
       panel(p.x - 14, p.y - 22, w + 28, 33, 'rgba(15,33,28,.85)', 'rgba(235,205,146,.3)', 10);
@@ -506,25 +560,27 @@ export function createRenderer(canvas) {
   }
   function title(state) {
     const g=c.createLinearGradient(0,0,850,0);g.addColorStop(0,'rgba(12,29,35,.86)');g.addColorStop(1,'rgba(12,29,35,0)');c.fillStyle=g;c.fillRect(0,0,1280,720);
-    text('A WOODLAND SURVIVAL TALE',65,139,13,gold);
+    text('14 RECIPES · 6 DAWN UPGRADES · ALPHA WOLF',65,139,13,gold);
     text('EMBERWILD',59,235,86,cream,'left','500','Georgia');
     text('Keep the last light burning.',65,284,28,'#ffcf94','left','400','Georgia');
     text('Fish the dusk. Build a home. Outlast the pack.',65,332,18,cream);
     panel(65,376,363,62,'#e2bd7d','#ffe0a0',9);text('PRESS SPACE TO START',246,415,18,'#213a34','center','800');
-    text('or click anywhere to enter the wild',65,466,13,cream);
-    [['WASD / ARROWS','Move'],['E / CLICK','Gather · fish · rest'],['B','Build your shelter'],['SPACE','Swing axe'],['1–7','Select / eat'],['P / ESC','Pause']].forEach(([key,label],i)=>{let x=65+i%2*223,y=522+Math.floor(i/2)*52;text(key,x,y,13,gold,'left','800');text(label,x,y+19,12,cream);});
+    text('WASD move · E interact · B craft · Space attack · M sound',65,466,12,cream);
+    quests(state,true);
   }
   function modal(state, screen) {
     c.fillStyle = 'rgba(8,21,29,.78)'; c.fillRect(0, 0, WIDTH, HEIGHT);
     panel(378, 194, 524, 320, '#162e2c', '#ab9d69', 16);
     text(screen === 'paused' ? 'A moment of quiet' : state.won ? 'Three dawns. Still standing.' : 'The embers fade.', 640, 270, 39, cream, 'center', '500', 'Georgia');
-    text(screen === 'paused' ? 'The wilderness can wait.' : `Days survived: ${state.day}  ·  Score: ${state.score + Math.floor(state.elapsed)}`, 640, 318, 18, gold, 'center');
-    text(screen === 'paused' ? 'E interact  ·  B build  ·  3 / 4 / 7 eat  ·  Space attack' : `${state.gathered} supplies gathered  ·  ${state.kills} wolves defeated`, 640, 360, 14, muted, 'center');
+    text(screen === 'paused' ? 'The wilderness can wait.' : `Days ${state.day} / 3 · Score ${state.score + Math.floor(state.elapsed)} · Best streak ${state.stats.bestStreak}`, 640, 314, 17, gold, 'center');
+    text(screen === 'paused' ? 'E interact · B craft · Tab tools · [ / ] camp pages · M sound' : `${state.gathered} gathered · ${state.kills} wolves · ${state.stats.fish} fish · ${state.stats.roasted} cooked`, 640, 347, 13, muted, 'center');
+    if(screen!=='paused')text(`Quests ${state.questDone.filter(Boolean).length}/8 · Alpha ${state.alphaDefeated?'defeated':'not defeated'} · ${Object.values(state.upgrades).reduce((a,b)=>a+b,0)} upgrades`,640,378,13,cream,'center');
     panel(459, 408, 362, 57, '#c8a66a', '#e7ce90', 8);
     text(screen === 'paused' ? 'P / ESC TO RETURN' : 'PRESS R TO RESTART', 640, 444, 16, '#19372f', 'center', '800');
   }
   function draw(state, screen = 'play') {
     c.clearRect(0, 0, WIDTH, HEIGHT);
+    c.save();const shake=shakeOffset(state);c.translate(shake.x,shake.y);
     const night = nightAmount(state.time);
     sky(state, night);
     ground(state); pond(state); footprints(state);
@@ -544,9 +600,9 @@ export function createRenderer(canvas) {
       const p = worldToScreen(object.x, object.y, state);
       if (p.x < -140 || p.x > WIDTH + 140 || p.y < 230 || p.y > HEIGHT + 180) continue;
       if (object.type === 'player') continue;
-      else if (object.type === 'wildlife') wildlife(object,state);
+      else if (object.type === 'wildlife') {if(!object.caught)wildlife(object,state);}
       else if (object.type === 'wolf') continue;
-      else if (object.type === 'structure') { if (object.kind === 'wall') wall(p.x, p.y); else if(object.kind==='tent') tent(p.x,p.y); else fire(p.x, p.y, state.elapsed, 1, object.lit && !state.raining); }
+      else if (object.type === 'structure') { if (object.kind === 'wall') wall(p.x, p.y); else if(object.kind==='tent') tent(p.x,p.y); else if(object.kind==='campfire')fire(p.x,p.y,state.elapsed,1,object.lit&&!state.raining);else utility(object,p.x,p.y); }
       else if (object.kind === 'tree') {
         const chopping=state.progress>0 && state.target?.kind==='tree';
         const harvestTarget=chopping && object.id===state.target.id;
@@ -559,16 +615,19 @@ export function createRenderer(canvas) {
           ellipse(p.x,p.y-12,13,5,'#c39e65','#615133',1.5);ellipse(p.x,p.y-12,7,2.5,'rgba(0,0,0,0)','#9b7b4e',1);
         }
       }
-      else if (object.kind === 'rock') rock(object, p.x, p.y);
+      else if (object.kind === 'rock' || object.kind==='iron') rock(object, p.x, p.y);
       else bush(object, p.x, p.y);
     }
-    for (const drop of state.drops) { const p = worldToScreen(drop.x, drop.y, state); glow(p.x, p.y, 32, 'rgba(235,200,112,.25)'); icon('meat', p.x, p.y, .7); }
+    for (const drop of state.drops) { const p = worldToScreen(drop.x, drop.y, state); glow(p.x, p.y, 32, 'rgba(235,200,112,.25)');if(drop.kind==='pelt'){ellipse(p.x,p.y,19,12,'#d2d8cf','#4d6262',2);text('ALPHA PELT',p.x,p.y-24,12,gold,'center');}else icon('meat', p.x, p.y, .7); }
     c.restore();
     for (const w of state.wolves) wolf(w,state);
+    for(const b of state.boars)boar(b,state);
     lighting(state, night);
-    player(state); fishing(state); cooking(state); rain(state);
+    player(state); fishing(state); cooking(state); rain(state);drawParticles(c,state,worldToScreen);
+    if(state.feel.flash>0){c.fillStyle=`rgba(232,77,57,${state.feel.flash*.8})`;c.fillRect(0,0,WIDTH,HEIGHT);}
+    c.restore();
     if (screen === 'title') title(state);
-    else { interaction(state); hud(state, night); if (screen !== 'play') modal(state, screen); }
+    else { interaction(state); hud(state, night); if(state.pendingDraft)draft(state);else if (screen !== 'play') modal(state, screen); }
   }
   return { draw };
 }

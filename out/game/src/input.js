@@ -7,7 +7,7 @@ export function createInput(canvas) {
   window.addEventListener('keydown', event => {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(event.code)) event.preventDefault();
     keys.add(event.code);
-    if (!event.repeat) actions.push({ type: 'key', code: event.code });
+    if (!event.repeat) actions.push({ type: 'key', code: event.code, shift:event.shiftKey });
   });
   window.addEventListener('keyup', event => keys.delete(event.code));
   window.addEventListener('blur', () => keys.clear());

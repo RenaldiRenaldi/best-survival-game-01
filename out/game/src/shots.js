@@ -4,7 +4,10 @@ import { STEP, distance, nightAmount } from './config.js';
 export function stageShot(name, world) {
   world.reset();
   const s=world.state;
-  function tick(seconds,input={}) {for(let n=0;n<Math.ceil(seconds/STEP);n++) world.step(STEP,input);}
+  function tick(seconds,input={}) {for(let n=0;n<Math.ceil(seconds/STEP);n++) {
+    if(s.pendingDraft){const choices=s.pendingDraft.choices;world.chooseUpgrade(choices.findIndex(id=>id!=='axe'&&id!=='speed'));}
+    world.step(STEP,input);
+  }}
   function walk(x,y) {
     for(let n=0;n<1800&&distance(s.player,{x,y})>3;n++) world.step(STEP,{x:x-s.player.x,y:y-s.player.y});
     if(distance(s.player,{x,y})>8) throw Error('Replay path blocked');
@@ -21,27 +24,31 @@ export function stageShot(name, world) {
   tick(.3,{x:0,y:1});
   if(name==='build') {
     build('wall',1285,795);walk(1390,1110);walk(1390,930);tick(.35);s.buildOpen=true;
-    world.toast('BUILD YOUR REFUGE / A tent, a fire, a place to stay.');
+    if(!world.craft('stoneaxe'))throw Error('Replay tool crafting failed');
+    s.craftTab='tools';tick(.12);
+    world.toast('BUILD YOUR REFUGE / 10 camp recipes · 4 forged tools.');
   } else if(name==='night') {
-    walk(1330,930);
+    // Survive two nights under the actual shelter and select actual dawn upgrades.
+    walk(1160,885);
+    while(s.time<310.5&&!s.over)tick(STEP);
+    if(s.over)throw Error('Replay failed to reach the final night');
     // Harvest the intact left pine through the same gathering input as ordinary play.
     // Frame its complete crown and the campsite, with the pack behind the survivor.
-    walk(1330,1110);walk(1168,1110);
-    while((nightAmount(s.time)<.98 || !s.raining)&&!s.over)tick(STEP);
     walk(1168,1046);
+    while(!s.raining&&!s.over)tick(STEP);
     s.camera={x:415,y:555};
     tick(.76,{gather:true});
-    if(s.target?.id!==1 || s.target.stock!==23 || s.wolves.length!==3 || !s.raining) throw Error('Replay tree chopping failed');
+    if(s.target?.id!==1 || s.target.stock!==23 || !s.wolves.some(w=>w.alpha) || !s.raining || s.player.attack>0) throw Error('Replay tree chopping failed');
     world.toast('FIREWOOD / Chop the standing pine. Rain killed the campfire.');
   } else if(name==='title') {
     s.titleView = true;
-    walk(1390,930); world.interact(); tick(2.65);
-    walk(1360,930); world.interact(); tick(1.2);
+    walk(1390,930); world.interact(); tick(7.35);
+    walk(1360,930); world.interact(); tick(3.2);world.interact();tick(1.2);
     if (!s.cooking) throw Error('Replay cooking failed');
     world.toast('COOKING / Roast the catch. Keep the embers alive.');
   } else {
     walk(1390,930);
-    world.interact();tick(2.65);
+    world.interact();tick(7.35);
     world.toast('THE LAST LIGHT / Fresh fish. A warm fire. A home.');
   }
   return {screen:name==='title'?'title':'play'};
