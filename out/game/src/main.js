@@ -28,25 +28,27 @@ if (params.has('shot')) {
       if (action.code === 'Escape' && (world.state.placing || world.state.buildOpen)) { world.state.placing = null; world.state.buildOpen = false; continue; }
       if (action.code === 'KeyP' || action.code === 'Escape') { screen = screen === 'paused' ? 'play' : 'paused'; continue; }
       if (screen === 'paused') continue;
+      if (action.code === 'KeyE') world.interact();
       if (action.code === 'KeyB') { world.state.buildOpen = !world.state.buildOpen; world.state.placing = null; }
-      if (/^Digit[1-6]$/.test(action.code || '')) {
+      if (/^Digit[1-7]$/.test(action.code || '')) {
         const index = Number(action.code.slice(-1)) - 1;
-        if (world.state.buildOpen && index < 3) world.chooseBuild(RECIPES[index].kind);
+        if (world.state.buildOpen && index < 4) world.chooseBuild(RECIPES[index].kind);
         else { world.state.selected = index; world.eat(ITEMS[index]); }
       }
       if (action.type === 'click') {
         const { x, y } = action;
-        if (y >= 614 && y <= 688 && x >= 380 && x < 902) {
-          const slot = Math.floor((x - 380) / 87);
-          if (slot < 6) { world.state.selected = slot; world.eat(ITEMS[slot]); }
-        } else if (x > 1090 && y > 627 && y < 686) { world.state.buildOpen = !world.state.buildOpen; world.state.placing = null; }
-        else if (world.state.buildOpen && x > 899 && x < 1233 && y >= 279 && y <= 540) {
-          const index = Math.floor((y - 279) / 92);
-          if (index < 3 && (y - 279) % 92 <= 77) world.chooseBuild(RECIPES[index].kind);
+        if (y >= 642 && y <= 704 && x >= 280 && x < 924) {
+          const slot = Math.floor((x - 280) / 92);
+          if (slot < 7) { world.state.selected = slot; world.eat(ITEMS[slot]); }
+        } else if (x > 1100 && y > 642) { world.state.buildOpen = !world.state.buildOpen; world.state.placing = null; }
+        else if (world.state.buildOpen && x > 925 && x < 1250 && y >= 281 && y < 609) {
+          const index = Math.floor((y - 281) / 82);
+          if (index < 4) world.chooseBuild(RECIPES[index].kind);
         } else if (world.state.placing) {
           const point = screenToWorld(x, y, world.state); world.place(point.x, point.y);
         } else {
           const point = screenToWorld(x, y, world.state);
+          if (world.interact()) continue;
           const r = world.nearestResource();
           if (r && Math.hypot(point.x - r.x, point.y - r.y) < 90) clickGather = .8;
           else world.attack();

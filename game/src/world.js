@@ -9,9 +9,9 @@ export function createWorld(seed = 7) {
     random = createRandom(seed);
     Object.assign(state, {
       seed, time: 12, elapsed: 0, day: 1, player: { ...HOME, health: 100, hunger: 100, facing: 1, walk: 0, hurt: 0, attack: 0, cooldown: 0 },
-      inventory: { wood: 0, stone: 0, berries: 0, meat: 0, torch: 0, axe: 1 },
+      inventory: { wood: 0, stone: 0, berries: 0, meat: 0, torch: 0, axe: 1, fish: 0 },
       resources: [], decor: [], structures: [], wolves: [], drops: [], particles: [],
-      score: 0, kills: 0, gathered: 0, selected: 5, target: null, progress: 0,
+      fishing: null, fishFlash: 0, resting: false, score: 0, kills: 0, gathered: 0, selected: 5, target: null, progress: 0,
       buildOpen: false, placing: null, pointer: { x: HOME.x + 65, y: HOME.y + 45 },
       toast: 'The wild is quiet. Gather before dusk.', toastLife: 5, spawnTimer: 0, nightIndex: -1, over: false,
       pond: { x: 1595, y: 930, rx: 166, ry: 136 },
@@ -27,9 +27,9 @@ export function createWorld(seed = 7) {
       if (distance({ x, y }, HOME) < 340 || inPond(x, y, 60)) continue;
       addResource(i % 8 < 5 ? 'tree' : i % 8 < 7 ? 'rock' : 'bush', x, y);
     }
-    for (let i = 0; i < 2300; i++) {
+    for (let i = 0; i < 6500; i++) {
       const x = random() * WORLD.width, y = random() * WORLD.height;
-      if (!inPond(x, y, 5)) state.decor.push({ x, y, kind: random() < .15 ? 'flower' : 'grass', r: random(), size: 2 + random() * 5 });
+      if (!inPond(x, y, 5)) state.decor.push({ x, y, kind: ['flower', 'grass', 'grass', 'leaf', 'pebble', 'soil'][Math.floor(random() * 6)], r: random(), size: 2 + random() * 5 });
     }
   }
   function addResource(kind, x, y) {
@@ -58,15 +58,26 @@ export function createWorld(seed = 7) {
     if (!blocked(entity.x, entity.y + dy, radius)) entity.y += dy;
   }
   function eat(item) {
-    state.selected = ['wood', 'stone', 'berries', 'meat', 'torch', 'axe'].indexOf(item);
-    if (!['berries', 'meat'].includes(item)) return false;
+    state.selected = ['wood', 'stone', 'berries', 'meat', 'torch', 'axe', 'fish'].indexOf(item);
+    if (!['berries', 'meat', 'fish'].includes(item)) return false;
     if (state.inventory[item] < 1) { toast('No food in this slot. Gather berries with E.'); return false; }
     if (state.player.hunger > 98 && state.player.health > 98) { toast('You are already well fed.'); return false; }
     state.inventory[item]--;
-    state.player.hunger = Math.min(100, state.player.hunger + (item === 'meat' ? 36 : 18));
+    state.player.hunger = Math.min(100, state.player.hunger + (item === 'meat' ? 36 : item === 'fish' ? 30 : 18));
     state.player.health = Math.min(100, state.player.health + (item === 'meat' ? 9 : 4));
-    float(item === 'meat' ? '+36 Hunger' : '+18 Hunger', state.player.x, state.player.y - 60, '#c8ee9d');
+    float(item === 'meat' ? '+36 Hunger' : item === 'fish' ? '+30 Hunger' : '+18 Hunger', state.player.x, state.player.y - 60, '#c8ee9d');
     return true;
+  }
+  function atFishingSpot() { return distance(state.player, { x: state.pond.x - state.pond.rx - 38, y: state.pond.y }) < 70; }
+  function interact() {
+    if (atFishingSpot()) {
+      if (!state.fishing) { state.fishing = { timer: 0 }; toast('FISHING / Wait for a bite…'); }
+      return true;
+    }
+    if (state.structures.some(s => s.kind === 'tent' && distance(s, state.player) < 135)) {
+      state.resting = true; toast('RESTING / Your shelter restores health.'); return true;
+    }
+    return false;
   }
   function chooseBuild(kind) {
     const recipe = RECIPES.find(r => r.kind === kind);
@@ -129,19 +140,32 @@ export function createWorld(seed = 7) {
     const p = state.player, night = nightAmount(state.time);
     p.hurt = Math.max(0, p.hurt - dt); p.attack = Math.max(0, p.attack - dt); p.cooldown = Math.max(0, p.cooldown - dt);
     state.toastLife = Math.max(0, state.toastLife - dt);
-    const warm = state.structures.some(s => s.kind === 'campfire' && distance(s, p) < 160);
+    state.fishFlash = Math.max(0, state.fishFlash - dt);
+    const warm = state.structures.some(s => ['campfire', 'tent'].includes(s.kind) && distance(s, p) < 220);
     p.hunger = Math.max(0, p.hunger - dt * (night > .5 ? .55 : .34) * (warm ? .55 : 1));
     if (p.hunger <= 0) p.health -= dt * 4;
     else if (p.hunger > 65 && p.health < 100) p.health = Math.min(100, p.health + dt * .35);
     let dx = input.x || 0, dy = input.y || 0;
     const magnitude = Math.hypot(dx, dy);
-    if (magnitude) {
+    if (magnitude) { state.fishing = null; state.resting = false;
       dx /= magnitude; dy /= magnitude;
       move(p, dx * 155 * dt, dy * 155 * dt);
       p.walk += dt * 11; if (dx) p.facing = Math.sign(dx);
     }
+    if (input.gather && atFishingSpot() && !state.fishing) interact();
+    if (input.gather && !atFishingSpot() && !nearestResource()) interact();
+    if (state.resting) p.health = Math.min(100, p.health + dt * 6);
+    if (state.fishing) {
+      state.fishing.timer += dt;
+      if (state.fishing.timer >= 2.4) {
+        state.inventory.fish++; state.score += 15; state.fishFlash = 1.5;
+        float('+1 Fish', p.x + 130, p.y - 130, '#fff2bd');
+        toast('+1 Fish / Press 7 to eat and restore 30 hunger.');
+        state.fishing.timer = 0;
+      }
+    }
     state.target = nearestResource();
-    if (input.gather && state.target) {
+    if (input.gather && state.target && !state.fishing) {
       state.progress += dt;
       const resource = state.target;
       resource.shake = .12;
@@ -193,5 +217,5 @@ export function createWorld(seed = 7) {
     if (p.health <= 0) { p.health = 0; state.over = true; }
   }
   reset();
-  return { state, reset, step, eat, attack, chooseBuild, canPlace, place, toast, nearestResource, blocked };
+  return { state, reset, step, eat, attack, chooseBuild, canPlace, place, toast, nearestResource, blocked, interact, atFishingSpot };
 }
