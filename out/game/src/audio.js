@@ -37,6 +37,8 @@ export function createAudio() {
     else if(type==='arrow')tone(1300,.12,.08,'triangle',250);
     else if(type==='magic'){tone(250,.4,.08,'sine',1200);tone(530,.35,.06,'triangle',900);}
     else if(type==='slam'){tone(80,.5,.22,'sawtooth',20);}
+    else if(type==='wallbreak'){tone(110,.45,.18,'sawtooth',25);tone(550,.2,.08,'triangle',65);}
+    else if(type==='wallhit')tone(130,.12,.12,'triangle',55);
     else if(type==='hit') tone(190,.12,.16,'triangle',45);
     else if(type==='upgrade' || type==='quest') [392,494,587].forEach((n,i)=>tone(n,.5,.08,'sine',n,i*.1));
     else if(type==='fish') {tone(750,.12,.09,'sine',1200);tone(1000,.15,.08,'sine',1500,.12);}

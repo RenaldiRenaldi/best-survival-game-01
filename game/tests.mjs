@@ -1,8 +1,10 @@
+import {MAP,mapPoint,fireColor} from './src/minimap.js';
+import {WALL_HP,wallAt} from './src/defense.js';
 // Run: node game/tests.mjs. Fixtures isolate rules; replays use real input and costs.
 import assert from 'node:assert/strict';
 import {createWorld} from './src/world.js';
 import {stageShot} from './src/shots.js';
-import {STEP,distance} from './src/config.js';
+import {RECIPES,STEP,distance} from './src/config.js';
 import {UPGRADES,dawnChoices,gatherSpeed,packCapacity,packUsed} from './src/progression.js';
 import {worldToScreen,screenToWorld} from './src/render.js';
 import {HEROES,JOBS,hero,costs,attackRange,attackDamage,damageScale} from './src/heroes.js';
@@ -16,7 +18,7 @@ function wolf(x,y,alpha=false){return {x,y,alpha,health:alpha?10:3,bite:0,hurt:0
 test('Movement, collision, footprints and coordinate inverses',()=>{
  const w=createWorld(),s=w.state,x=s.player.x;tick(w,.2,{x:1});assert(s.player.x>x);assert(s.footprints.length);
  assert(w.blocked(1080,885));assert(w.blocked(1595,930));assert(w.blocked(-5,10));
- for(const camera of [null,{x:415,y:555}]){s.camera=camera;const p=worldToScreen(1110,1035,s);assert(distance(screenToWorld(p.x,p.y,s),{x:1110,y:1035})<1e-9);}
+ for(const camera of [null,{x:415,y:555,zoom:.7}]){s.camera=camera;const p=worldToScreen(1110,1035,s);assert(distance(screenToWorld(p.x,p.y,s),{x:1110,y:1035})<1e-9);}
 });
 test('Gathering tiers and Sharper Axe compound: 1×, 1.5×, 2×, 3×',()=>{
  const results=[];
@@ -82,7 +84,7 @@ test('Quests persist through spending and only award once',()=>{
  const w=createWorld();stageShot('day',w);const s=w.state;assert(s.questDone[0]&&s.questDone[1]&&s.questDone[2]);s.inventory.wood=0;const score=s.score;tick(w,.1);assert(s.questDone[0]);assert.equal(s.score,score);assert.equal(questRows(s).length,10);
 });
 test('All four real-input replays; night axe targets intact left tree, never the pack',()=>{
- for(const name of ['day','night','build','title']){const w=createWorld();stageShot(name,w);const s=w.state;assert(!s.over);if(name==='night'){assert.equal(s.target.id,1);assert.equal(s.target.stock,23);assert.equal(s.player.attack,0);assert.equal(s.kills,0);assert(s.wolves.some(w=>w.alpha));assert(s.wolves.every(w=>w.health===(w.alpha?10:3)));assert(s.raining);assert(s.footprints.length);assert(!s.structures.find(s=>s.kind==='campfire').lit);const trunk=worldToScreen(s.target.x,s.target.y,s);assert(trunk.y-424>122);assert(distance(trunk,worldToScreen(s.fallenTree.x,s.fallenTree.y,s))>500);}else if(name==='day')assert(s.fishing);else if(name==='build')assert(s.buildOpen&&s.tools.stoneaxe);else assert(s.cooking);}
+ for(const name of ['day','night','build','title']){const w=createWorld();stageShot(name,w);const s=w.state;assert(!s.over);if(name==='night'){assert.equal(s.target.id,1);assert.equal(s.target.stock,23);assert.equal(s.player.attack,0);assert.equal(s.kills,0);assert(s.wolves.some(w=>w.alpha));assert(s.wolves.every(w=>w.health===(w.alpha?10:3)));assert(s.raining);assert(s.footprints.length);assert(!s.structures.find(s=>s.kind==='campfire').lit);const trunk=worldToScreen(s.target.x,s.target.y,s);assert(trunk.y-424*s.camera.zoom>122);assert(distance(trunk,worldToScreen(s.fallenTree.x,s.fallenTree.y,s))>350);}else if(name==='day')assert(s.fishing);else if(name==='build'){assert(s.buildOpen&&s.tools.stoneaxe);assert.equal(wallRing(s),4);assert.equal(s.structures.filter(w=>WALL_HP[w.kind]).length,4);} else assert(s.cooking);}
 });
 test('Three-day victory, two dawn drafts, final quest, loss and complete restart',()=>{
  const w=createWorld(),s=w.state;s.resources=[];s.structures.push({kind:'tent',x:s.player.x,y:s.player.y});let drafts=0;
@@ -90,8 +92,8 @@ test('Three-day victory, two dawn drafts, final quest, loss and complete restart
  assert(s.won&&s.over);assert.equal(drafts,2);assert(s.questDone[4]&&s.questDone[7]);w.reset();assert(!s.over&&!s.won&&!s.pendingDraft);assert.equal(s.player.health,110);assert.equal(s.effects.length,0);assert(s.questDone.every(x=>!x));
  s.player.health=1;s.player.hunger=0;tick(w,1);assert(s.over&&!s.won);w.reset();assert.equal(s.player.health,110);
 });
-test('All ten camp recipes are buildable, spend their costs and initialize usable objects',()=>{
- for(const kind of ['tent','campfire','wall','torch','snare','spike','rack','chest','lantern','workbench']){
+test('All eleven camp recipes are buildable, spend their costs and initialize usable objects',()=>{
+ for(const kind of ['tent','campfire','wall','stonewall','torch','snare','spike','rack','chest','lantern','workbench']){
   const w=createWorld(),s=w.state;s.resources=[];Object.assign(s.inventory,{wood:50,stone:50,iron:5});assert(w.chooseBuild(kind));assert(w.place(1300,900));
   assert(s.inventory.wood<50);if(kind==='torch')assert.equal(s.inventory.torch,1);else if(kind==='lantern')assert(s.tools.lantern);else assert(s.structures.some(x=>x.kind===kind));
  }
@@ -194,5 +196,40 @@ test('Demon contact deals 25 damage; death awards crown and immediate true victo
 });
 test('Survive victory does not award a crown; all ten quests are independent',()=>{
  const w=createWorld(),s=w.state;s.resources=[];s.elapsed=359.98;s.time=371.98;s.day=3;s.nightIndex=2;s.structures=[{kind:'tent',x:s.player.x,y:s.player.y}];tick(w,.05);assert(s.over&&s.won&&!s.crown&&!s.demonDefeated);assert(s.questDone[7]);assert(!s.questDone[9]);assert.equal(questRows(s).length,10);s.alphaDefeated=true;s.over=false;w.step(STEP);assert(s.questDone[8]);
+});
+test('Live map puts player, camp and enemies in their true world quadrants',()=>{
+ const box={x:0,y:0,width:240,height:180};
+ assert.deepEqual(mapPoint({x:0,y:0},box),{x:0,y:0});assert.deepEqual(mapPoint({x:2400,y:1800},box),{x:240,y:180});
+ for(const [p,x,y]of [[{x:600,y:450},60,45],[{x:1200,y:900},120,90],[{x:1800,y:1350},180,135]])assert.deepEqual(mapPoint(p,box),{x,y});
+ const w=createWorld(),a=mapPoint(w.state.player);tick(w,.2,{x:1});assert(mapPoint(w.state.player).x>a.x);
+ assert.equal(mapPoint(w.state.pond).x,MAP.x+1595/2400*MAP.width);
+});
+test('Map fire marker is orange only when lit and dry',()=>{
+ assert.equal(fireColor({raining:false},{lit:true}),'#ffad47');assert.equal(fireColor({raining:false},{lit:false}),'#839497');assert.equal(fireColor({raining:true},{lit:true}),'#839497');
+});
+function siege(kind='wolf',hp=30){
+ const w=createWorld(),s=w.state;s.resources=[];s.wildlife=[];s.boars=[];s.time=72;s.elapsed=10;s.nightIndex=0;s.player.hunger=50;
+ s.structures=[{kind:'wall',x:1300,y:900,hp,maxHp:30}];const e={...wolf(1370,900),kind,health:30,maxHealth:30,summon:20,slam:0,slamCooldown:20};
+ if(kind==='wolf')s.wolves=[e];else if(kind==='boar'){s.boars=[{...e,mode:'charge',timer:10,vx:-1,vy:0}];}else s.monsters=[e];
+ return w;
+}
+test('Wooden wall really blocks movement and the player cannot walk through either tier',()=>{
+ const w=siege(),s=w.state,e=s.wolves[0];tick(w,2);assert(e.x>=1351);assert.equal(e.y,900);assert(w.blocked(1300,900));assert.equal(s.player.health,110);
+ for(const kind of ['wall','stonewall']){s.structures[0].kind=kind;s.player.x=1220;tick(w,1,{x:1});assert(s.player.x<=1247.01);}
+});
+test('Every enemy type stops to attack a wall, about once each second',()=>{
+ for(const kind of ['wolf','boar','goblin','skeleton','slime','demon']){const w=siege(kind),s=w.state,e=kind==='wolf'?s.wolves[0]:kind==='boar'?s.boars[0]:s.monsters[0];tick(w,.5);assert.equal(s.structures[0].hp,29,kind);assert.equal(e.x,1370,kind);tick(w,.6);assert.equal(s.structures[0].hp,28,kind);assert.equal(s.player.health,110);}
+});
+test('A blocking wall stops the Demon from initiating a slam through it',()=>{
+ const w=siege('demon'),s=w.state,b=s.monsters[0];Object.assign(b,{x:1200,y:960,slamCooldown:0});Object.assign(s.structures[0],{x:1200,y:930});tick(w,1.1);assert.equal(b.slam,0);assert.equal(b.y,960);assert.equal(s.structures[0].hp,28);assert.equal(s.player.health,110);
+});
+test('A breached wall is removed at zero HP, emits rubble and sound, then enemies advance',()=>{
+ const w=siege('wolf',1),s=w.state,e=s.wolves[0];w.step(STEP);assert.equal(s.structures.length,0);assert(s.events.some(e=>e.type==='wallbreak'));assert(s.effects.some(e=>e.kind==='rubble'));tick(w,.8);assert(e.x<1350);assert(!wallAt(s.structures,1300,900));
+});
+test('Stone walls spend stone, start at 80 HP versus wood 30, and both form a ring',()=>{
+ assert.equal(WALL_HP.wall,30);assert.equal(WALL_HP.stonewall,80);assert.equal(RECIPES.length,11);assert.deepEqual(RECIPES.find(r=>r.kind==='stonewall').cost,{wood:4,stone:6});
+ const w=createWorld(),s=w.state;s.resources=[];Object.assign(s.inventory,{wood:40,stone:30});w.chooseBuild('tent');assert(w.place(1200,900));
+ for(const [i,[x,y]]of [[1200,760],[1340,900],[1200,1040],[1060,900]].entries()){const kind=i%2?'stonewall':'wall';const wood=s.inventory.wood,stone=s.inventory.stone;assert(w.chooseBuild(kind));assert(w.place(x,y));const wall=s.structures.at(-1);assert.equal(wall.hp,WALL_HP[kind]);assert.equal(wall.maxHp,wall.hp);assert.equal(s.inventory.wood,wood-4);assert.equal(s.inventory.stone,stone-(i%2?6:0));}
+ assert.equal(wallRing(s),4);w.step(STEP);assert(s.questDone[6]);
 });
 console.log(`\n${passed} system tests passed.`);

@@ -1,0 +1,126 @@
+[
+  {
+    "file": "screenshots/1-day.jpg",
+    "bytes": 225547,
+    "sha256": "bdc2942b8202e8a4f30a94ac5434ee5950d1577b1c6c6ff2d84e6ff0c8fb8122",
+    "bounds": {
+      "tree": [
+        278,
+        196,
+        402,
+        492
+      ],
+      "tent": [
+        462,
+        378,
+        638,
+        474
+      ]
+    },
+    "measurements": {
+      "1280": {
+        "tree": 296,
+        "tent": 96,
+        "ratio": 3.083
+      },
+      "512": {
+        "tree": 119,
+        "tent": 39,
+        "ratio": 3.051
+      }
+    }
+  },
+  {
+    "file": "screenshots/2-night.jpg",
+    "bytes": 205754,
+    "sha256": "919b947ffb98cf17f718de7cf1aede8edd4611af189f224f49c21d967d38c6e9",
+    "bounds": {
+      "tree": [
+        872,
+        182,
+        965,
+        479
+      ],
+      "tent": [
+        484,
+        337,
+        654,
+        431
+      ]
+    },
+    "measurements": {
+      "1280": {
+        "tree": 297,
+        "tent": 94,
+        "ratio": 3.16
+      },
+      "512": {
+        "tree": 119,
+        "tent": 37,
+        "ratio": 3.216
+      }
+    }
+  },
+  {
+    "file": "screenshots/3-build.jpg",
+    "bytes": 228867,
+    "sha256": "f1c95ab233e8cdf99ed42c6d5cb3767fa5413361b3aedf2a6a23f6a9026c1800",
+    "bounds": {
+      "tree": [
+        280,
+        217,
+        398,
+        492
+      ],
+      "tent": [
+        450,
+        386,
+        618,
+        474
+      ]
+    },
+    "measurements": {
+      "1280": {
+        "tree": 275,
+        "tent": 88,
+        "ratio": 3.125
+      },
+      "512": {
+        "tree": 110,
+        "tent": 36,
+        "ratio": 3.056
+      }
+    }
+  },
+  {
+    "file": "screenshots/4-title.jpg",
+    "bytes": 243658,
+    "sha256": "03a2b14a655d650f6784b625cc7cd8de0706fd79965e3030120fd0f9de613bdf",
+    "bounds": {
+      "tree": [
+        312,
+        233,
+        397,
+        511
+      ],
+      "tent": [
+        490,
+        396,
+        650,
+        484
+      ]
+    },
+    "measurements": {
+      "1280": {
+        "tree": 278,
+        "tent": 88,
+        "ratio": 3.159
+      },
+      "512": {
+        "tree": 111,
+        "tent": 36,
+        "ratio": 3.083
+      }
+    }
+  }
+]

@@ -4,6 +4,8 @@ import { signal, banner, stepFeel } from './feel.js';
 import { stepParticles } from './particles.js';
 import { UPGRADES, TOOLS, dawnChoices, gatherSpeed, hasRoom, packCapacity, packUsed } from './progression.js';
 import { hero, HEROES, JOBS, costs, attackRange, attackDamage, damageScale } from './heroes.js';
+import { WALL_HP,isWall,wallAt } from './defense.js';
+import { burst } from './particles.js';
 import { updateQuests } from './quests.js';
 
 /** Seeded ecology, survival rules, inventory, building and combat. Rendering has no authority. */
@@ -72,7 +74,7 @@ export function createWorld(seed = 7) {
   function blocked(x, y, radius = 15) {
     if (x < 25 || y < 25 || x > WORLD.width - 25 || y > WORLD.height - 25 || inPond(x, y, radius)) return true;
     if (state.resources.some(r => r.stock > 0 && r.kind !== 'bush' && distance(r, {x,y}) < radius + (r.kind === 'tree' ? 19 : 29))) return true;
-    return state.structures.some(s => s.kind === 'wall' && Math.abs(x - s.x) < 38 + radius && Math.abs(y - s.y) < 13 + radius);
+    return !!wallAt(state.structures,x,y,radius);
   }
   function animalBlocked(x,y,radius=10) {
     return blocked(x,y,radius) || state.structures.some(s => s.kind === 'tent' && Math.abs(x-s.x)<100+radius && Math.abs(y-s.y)<60+radius);
@@ -98,6 +100,19 @@ export function createWorld(seed = 7) {
       if (!solid(entity.x + dx/steps, entity.y)) entity.x += dx/steps;
       if (!solid(entity.x, entity.y + dy/steps)) entity.y += dy/steps;
     }
+  }
+  function attackWall(e,dx,dy,dt){
+    e.wallCooldown=Math.max(0,(e.wallCooldown||0)-dt);
+    const d=Math.hypot(dx,dy)||1;
+    const wall=wallAt(state.structures,e.x+dx/d*29,e.y+dy/d*29,16);
+    if(!wall)return false;
+    e.facing=dx<0?-1:1;
+    if(e.wallCooldown<=0){
+      wall.maxHp??=WALL_HP[wall.kind];wall.hp=(wall.hp??wall.maxHp)-1;e.wallCooldown=1;
+      signal(state,'wallhit',{x:wall.x,y:wall.y});
+      if(wall.hp<=0){state.structures=state.structures.filter(s=>s!==wall);burst(state,wall.x,wall.y-20,'rubble',24);signal(state,'wallbreak',{x:wall.x,y:wall.y});toast('WALL BREACHED / Repair your perimeter.');}
+    }
+    return true;
   }
   function underTent(entity = state.player) {
     return state.structures.some(s => s.kind === 'tent' && Math.abs(entity.x-s.x)<100 && Math.abs(entity.y-s.y)<60);
@@ -186,8 +201,8 @@ export function createWorld(seed = 7) {
     return true;
   }
   function canPlace(kind, x, y) {
-    return Number.isFinite(x) && Number.isFinite(y) && (kind !== 'wall' || distance(state.player,{x,y})>65) && distance(state.player, { x, y }) < 180 && !blocked(x, y, 24) &&
-      !state.structures.some(s => distance(s, { x, y }) < (kind === 'wall' && s.kind === 'wall' ? 63 : 60)) &&
+    return Number.isFinite(x) && Number.isFinite(y) && (!isWall({kind}) || distance(state.player,{x,y})>65) && distance(state.player, { x, y }) < 180 && !blocked(x, y, 24) &&
+      !state.structures.some(s => distance(s, { x, y }) < (isWall({kind}) && isWall(s) ? 63 : 60)) &&
       !state.resources.some(r => r.stock > 0 && distance(r, { x, y }) < (kind==='tent'?100:40));
   }
   function place(x, y) {
@@ -199,10 +214,10 @@ export function createWorld(seed = 7) {
     for (const [k, v] of Object.entries(costs(state,recipe.cost))) state.inventory[k] -= v;
     if (kind === 'torch') state.inventory.torch++;
     else if(kind==='lantern')state.tools.lantern=true;
-    else state.structures.push({ kind, x, y, builtAt: state.elapsed, ...(kind === 'campfire' ? {lit: !state.raining} : {}),...(kind==='chest'?{storage:{}}:{}),...(['snare','rack'].includes(kind)?{ready:false,timer:0}:{}),...(kind==='spike'?{charges:3,cooldown:0}:{}) });
+    else state.structures.push({ kind, x, y, builtAt: state.elapsed, ...(WALL_HP[kind]?{hp:WALL_HP[kind],maxHp:WALL_HP[kind]}:{}), ...(kind === 'campfire' ? {lit: !state.raining} : {}),...(kind==='chest'?{storage:{}}:{}),...(['snare','rack'].includes(kind)?{ready:false,timer:0}:{}),...(kind==='spike'?{charges:3,cooldown:0}:{}) });
     state.placing = null; state.score += 40;
     signal(state,'build',{x,y});
-    toast('Built: ' + recipe.name);
+    if(WALL_HP[kind]){banner(state,'WALL RAISED','The pack must break it to reach you.');toast('Wall ring + lit campfire = safe camp.');}else toast('Built: ' + recipe.name);
     float('Built: ' + recipe.name, x, y - 35);
     return true;
   }
@@ -319,9 +334,10 @@ export function createWorld(seed = 7) {
           if(m.slam===0){state.blasts.push({...m.slamPoint,radius:120,life:.5,enemy:true});signal(state,'slam');if(distance(p,m.slamPoint)<120&&!underTent()&&lightDepth(p.x,p.y)<=0)hurtPlayer(15);m.slamPoint=null;m.slamCooldown=5;}
           continue;
         }
-        if(d<120&&m.slamCooldown<=0){m.slam=.7;m.slamPoint={x:m.x,y:m.y};continue;}
+        if(d<120&&m.slamCooldown<=0&&!wallAt(state.structures,m.x+(p.x-m.x)/d*29,m.y+(p.y-m.y)/d*29,16)){m.slam=.7;m.slamPoint={x:m.x,y:m.y};continue;}
       }
       let angle=Math.atan2(p.y-m.y,p.x-m.x);if(night<.2&&m.kind!=='demon')angle+=Math.PI;
+      if(attackWall(m,Math.cos(angle),Math.sin(angle),dt))continue;
       for(const offset of [0,.5,-.5,1,-1,1.57,-1.57,2.4,-2.4,Math.PI]){
         const a=angle+offset,nx=m.x+Math.cos(a)*25,ny=m.y+Math.sin(a)*25;
         if(!animalBlocked(nx,ny,14)&&(!lightDepth(nx,ny)||lightDepth(nx,ny)<lightDepth(m.x,m.y))){angle=a;break;}
@@ -467,6 +483,7 @@ export function createWorld(seed = 7) {
         if (fd < 155) { vx += (w.x - fire.x) / fd * 1.65; vy += (w.y - fire.y) / fd * 1.65; }
       }
       if (night < .25) { vx *= -1; vy *= -1; }
+      if(attackWall(w,vx,vy,dt))continue;
       // Look ahead around trunks and tent corners, including while retreating at dawn.
       const heading=Math.atan2(vy,vx),magnitude=Math.hypot(vx,vy);
       for(const offset of [0,.6,-.6,1.2,-1.2,1.57,-1.57,2.4,-2.4,Math.PI]){
@@ -488,6 +505,8 @@ export function createWorld(seed = 7) {
     state.wolves=state.wolves.filter(w=>w.health>0);
     for(const boar of state.boars){
       boar.bite=Math.max(0,boar.bite-dt);boar.timer-=dt;boar.phase+=dt*7;
+      const bd=distance(boar,p)||1;
+      if(attackWall(boar,boar.mode==='charge'?boar.vx:(p.x-boar.x)/bd,boar.mode==='charge'?boar.vy:(p.y-boar.y)/bd,dt))continue;
       if(boar.mode==='stunned'){if(boar.timer<=0)boar.mode='roam';continue;}
       if(boar.mode==='windup'&&boar.timer<=0){boar.mode='charge';boar.timer=.8;signal(state,'growl');}
       if(boar.mode==='charge'){

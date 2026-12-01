@@ -2,7 +2,8 @@
 // Players manage health, hunger, and inventory while gathering wood, stone, and berries,
 // building a campfire and shelter, and surviving the threat of wolves.
 // Five hero classes and six jobs face monster hordes, the Alpha Wolf and the Demon King.
-// Ten journal quests, fourteen recipes, six dawn upgrades and three axe tiers compound each run.
+// Live minimap and tiered defense walls: wood + stone.
+// Ten journal quests, fifteen recipes, six dawn upgrades and three axe tiers compound each run.
 // It hands in the game and screenshots and writes the dossier with buildDossier.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.

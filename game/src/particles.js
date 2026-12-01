@@ -21,6 +21,6 @@ export function drawParticles(c,s,project) {
   for(const p of s.effects) {
     const pos=project(p.x,p.y,s);c.globalAlpha=Math.min(1,p.life/p.max*1.7);
     if(p.kind==='splash'){c.strokeStyle='#c0e2ed';c.lineWidth=1.5;c.beginPath();c.ellipse(pos.x,pos.y,p.size*2,p.size*.4,0,0,Math.PI*2);c.stroke();}
-    else {c.fillStyle=p.kind==='ember'?'#ffd780':p.kind==='leaf'?'#bed886':p.kind==='hit'?'#ffe6aa':'#e8bb75';c.save();c.translate(pos.x,pos.y);c.rotate(p.life*4);c.fillRect(-p.size/2,-p.size/2,p.size,p.size*.65);c.restore();}
+    else {c.fillStyle=p.kind==='ember'?'#ffd780':p.kind==='leaf'?'#bed886':p.kind==='hit'?'#ffe6aa':p.kind==='rubble'?'#b2b9ac':'#e8bb75';c.save();c.translate(pos.x,pos.y);c.rotate(p.life*4);c.fillRect(-p.size/2,-p.size/2,p.size,p.size*.65);c.restore();}
   }c.globalAlpha=1;
 }
