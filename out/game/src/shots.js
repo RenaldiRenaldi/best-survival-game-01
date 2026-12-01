@@ -31,6 +31,7 @@ s.monsters=[['skeleton',5,2540,1160],['goblin',3,2410,1270],['goblin',3,2260,109
 const a={hero:'archer',x:2300,y:1490,facing:1,attack:.4};s.party=[a];
 const shoot=()=>{const t=s.monsters[5],d=distance(a,t);s.projectiles.push({...a,dx:(t.x-a.x)/d,dy:(t.y-a.y)/d,left:d+35,total:d+35,damage:1,guard:true,party:true});};
 shoot();tick(.36);shoot();world.attack({x:2410,y:1270});tick(.04);
+for(const p of s.particles)if(p.text==='ARROW −1')Object.assign(p,{x:2650,y:850});else if(p.text==='−2')Object.assign(p,{x:2470,y:940});
 s.wildlife=[];s.camera={x:600,y:480,zoom:.85};frameTrees(2200,1350,[7,17,89]);
 demon(3050,1390);world.toast('FOREST AMBUSH / THE DEMON KING AWAKENS');
  }else{
@@ -39,8 +40,8 @@ if(name==='title'){
  travel(2100,1250);build('campfire',2020,1270);
  world.interact();tick(3.2);world.interact();tick(1.2);if(!s.cooking)throw Error('Cooking replay');s.titleView=true;
  s.camera={x:440,y:550,zoom:.95};frameTrees(2020,1270,[7,112,134]);
- s.wildlife=[['deer',2260,960],['deer',2390,1060],['deer',2350,1200],['rabbit',2240,1270],['rabbit',2390,1290]].map(([kind,x,y],phase)=>({kind,x,y,health:4,facing:-1,phase}));
-}else{travel(1855,930);s.player.facing=-1;world.interact();tick(2.5);s.wildlife=[];s.camera={x:900,y:565,zoom:2.55};}
+ s.wildlife=[['deer',2260,960],['deer',2390,1060],['deer',2350,1200],['rabbit',2240,1270],['rabbit',2390,1310]].map(([kind,x,y],phase)=>({kind,x,y,health:4,facing:-1,phase,big:kind==='rabbit'}));
+}else{travel(1855,930);s.player.facing=-1;world.interact();tick(2.5);s.wildlife=[];s.camera={x:900,y:565,zoom:2.55};s.fishPile=[[1950,915],[1988,915],[1960,937],[1998,937]];for(const p of s.particles)if(p.text==='+1 Fish')Object.assign(p,{x:1950,y:890});}
 world.toast(name==='title'?'COOKING / Roast the catch over the fire.':'LAKE FISHING / Quiet water, hungry fish.');
  }
  if(name!=='night')s.guard=null;

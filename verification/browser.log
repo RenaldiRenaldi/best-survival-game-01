@@ -4,7 +4,7 @@ Audio PCM and 12 synthesized event types: {
   started: true,
   context: 'running',
   muted: false,
-  rms: 0.020863282093147417
+  rms: 0.019589083291997943
 }
 Campfire preview, placement, rain extinguish, wet relight rejection and dry E relight: PASS
 Live minimap dot follows movement; Stone Wall crafted via CAMP UI; wolf blocked, wall damaged, HP shown, breach: PASS

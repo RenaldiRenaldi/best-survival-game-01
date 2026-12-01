@@ -19,7 +19,7 @@ export function createWorld(seed = 7) {
       inventory: { wood: 0, stone: 0, berries: 0, meat: 0, torch: 0, axe: 1, fish: 0,iron:0,pelt:0 },
       upgrades:{axe:0,hide:0,pockets:0,warm:0,fish:0,speed:0},tools:{stoneaxe:false,ironaxe:false,spear:false,cloak:false,lantern:false},
       villageRewarded:false,dawns:0,pendingDraft:null,questDone:Array(12).fill(false),craftTab:'camp',craftPage:0,alphaSpawned:false,alphaDefeated:false,
-      party:[],monsters:[],projectiles:[],blasts:[],demonSpawned:false,demonDefeated:false,crown:false,hordeNight:0,
+      fishPile:[],party:[],monsters:[],projectiles:[],blasts:[],demonSpawned:false,demonDefeated:false,crown:false,hordeNight:0,
       driedBerries:0,boars:[1280,1640].map(y=>({x:1850,y,homeX:1850,homeY:y,health:5,bite:0,phase:0,facing:-1,mode:'roam',timer:0,vx:0,vy:0})),lightSafe:false,
       effects:[],fxSeed:seed+712,fxClock:0,events:[],eventSerial:0,feel:{shake:0,flash:0,banner:null},audioOn:false,
       stats:{deer:0,boar:0,wood:0,chops:0,fish:0,catches:0,roasted:0,monsters:0,streak:0,bestStreak:0},

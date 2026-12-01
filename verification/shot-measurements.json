@@ -56,12 +56,12 @@
   },
   {
     "file": "screenshots/2-night.jpg",
-    "bytes": 184737,
+    "bytes": 186215,
     "dimensions": [
       1280,
       720
     ],
-    "sha256": "c79cd7110668290210950205fe3e7e498797ab6cc372b8aaf7f8fc29cafabb42",
+    "sha256": "d7c6c0da2437fc2506be3be75c2eb72ee7d2f2f98050cfcf6ecc3a8936b3ad1a",
     "bounds": {
       "tree": [
         282,
@@ -97,16 +97,30 @@
         "tree/hero": 3.676,
         "demon/hero": 2.378
       }
+    },
+    "label_bounds": {
+      "ARROW \u22121": [
+        780,
+        288,
+        915,
+        322
+      ],
+      "\u22122": [
+        663,
+        332,
+        715,
+        366
+      ]
     }
   },
   {
     "file": "screenshots/3-build.jpg",
-    "bytes": 164892,
+    "bytes": 168711,
     "dimensions": [
       1280,
       720
     ],
-    "sha256": "f0a5b34fae1864187ff02af4a0e21153350078291d3c15d67816f84163775932",
+    "sha256": "f57547721ec3ead8b9c17d0161cfa77c9885e03e988f53fba907071d94017d13",
     "bounds": {
       "hero": [
         831,
@@ -119,27 +133,35 @@
         480,
         490,
         533
+      ],
+      "fish_pile": [
+        1034,
+        527,
+        1209,
+        600
       ]
     },
     "measurements": {
       "1280": {
         "hero": 271,
-        "bobber": 53
+        "bobber": 53,
+        "fish_count": 4
       },
       "512": {
         "hero": 108,
-        "bobber": 21
+        "bobber": 21,
+        "fish_count": 4
       }
     }
   },
   {
     "file": "screenshots/4-title.jpg",
-    "bytes": 173160,
+    "bytes": 174018,
     "dimensions": [
       1280,
       720
     ],
-    "sha256": "6fbdc4279856534ecba76a8838c79ed1b9f00ef40d0cd6374bee388f0a10058a",
+    "sha256": "0555e6aa8239d556872745ec19140524b8675e6b78ea32a4671c8287352fb5c7",
     "bounds": {
       "tree": [
         253,
@@ -160,10 +182,10 @@
         526
       ],
       "rabbit": [
-        640,
-        551,
-        658,
-        575
+        624,
+        534,
+        674,
+        587
       ]
     },
     "measurements": {
@@ -171,20 +193,21 @@
         "tree": 380,
         "hero": 103,
         "deer": 82,
-        "rabbit": 24,
+        "rabbit": 53,
         "tree/hero": 3.689,
         "deer/hero": 0.796,
-        "rabbit/hero": 0.233
+        "rabbit/hero": 0.515
       },
       "512": {
         "tree": 152,
         "hero": 41,
         "deer": 32,
-        "rabbit": 10,
+        "rabbit": 21,
         "tree/hero": 3.707,
         "deer/hero": 0.78,
-        "rabbit/hero": 0.244
+        "rabbit/hero": 0.512
       }
-    }
+    },
+    "rabbit_scale_multiplier": 2.8125
   }
 ]
