@@ -2,10 +2,10 @@ import { WIDTH, HEIGHT, CYCLE, ITEMS, RECIPES, HOME, distance, nightAmount, clam
 
 // A fixed logical viewport keeps every label and button readable on any desktop window.
 export function worldToScreen(x, y, state) {
-  return { x: 625 + (state.titleView ? 160 : 0) + (x - state.player.x) * .76, y: 423 + (y - state.player.y) * .57 };
+  return { x: (state.camera?.x ?? 625) + (state.titleView ? 160 : 0) + (x - state.player.x) * .76, y: (state.camera?.y ?? 423) + (y - state.player.y) * .57 };
 }
 export function screenToWorld(x, y, state) {
-  return { x: (x - 625 - (state.titleView ? 160 : 0)) / .76 + state.player.x, y: (y - 423) / .57 + state.player.y };
+  return { x: (x - (state.camera?.x ?? 625) - (state.titleView ? 160 : 0)) / .76 + state.player.x, y: (y - (state.camera?.y ?? 423)) / .57 + state.player.y };
 }
 
 /** All art is original canvas geometry: woodland layers, creatures, firelight and interface. */
@@ -222,8 +222,6 @@ export function createRenderer(canvas) {
     line(x-26,y-111,x-126,y+16,'#e4ce9b',1.5); line(x+56,y-103,x+135,y+10,'#e4ce9b',1.5);
     line(x+110,y-8,x+110,y-82,'#4e4535',4);
     panel(x+100,y-78,21,27,'#f8c96d','#67513a',4); glow(x+110,y-66,80,'rgba(255,191,91,.25)');
-    line(x-80,y+38,x-5,y+38,'#594537',19); line(x-80,y+34,x-5,y+34,'#af8152',12);
-    ellipse(x-82,y+36,9,10,'#d2ab72','#655039',2);
   }
   function fishing(state) {
     if (!state.fishing) return;
@@ -270,7 +268,8 @@ export function createRenderer(canvas) {
   }
   function player(state) {
     const p = state.player, pos = worldToScreen(p.x, p.y, state);
-    c.save(); c.translate(pos.x, pos.y); c.scale(state.cooking && state.cooking.fire.x < p.x ? -2.1 : 2.1, 2.1);
+    const chopping=state.progress>0 && state.target?.kind==='tree' && state.target.stock>0;
+    c.save(); c.translate(pos.x, pos.y); c.scale((chopping ? state.target.x<p.x : state.cooking && state.cooking.fire.x < p.x) ? -2.1 : 2.1, 2.1);
     c.shadowColor = "#152c2d"; c.shadowBlur = 3; c.shadowOffsetY = 2;
     ellipse(0, 3, 22, 9, 'rgba(19,43,34,.34)');
     if (p.hurt > 0 && Math.floor(p.hurt * 14) % 2) { c.shadowColor='#ffb7a2';c.shadowBlur=9; }
@@ -293,11 +292,26 @@ export function createRenderer(canvas) {
     const swing = p.attack > 0 ? Math.sin(p.attack / .28 * Math.PI) * 1.7 : state.progress > 0 ? Math.sin(state.elapsed * 14) * .65 : -.22;
     line(11, -33, 22, -24, '#d99954', 8); ellipse(23, -25, 4, 4, '#efd0a0');
     if (state.cooking) { line(23,-25,30,-29,'#e7bd75',3); }
-    else if (!state.fishing) axe(26, -28, .25 + swing);
-    else { line(23,-25,35,-46,'#e7bd75',3); }
+    else if (!state.fishing && !chopping) axe(26, -28, .25 + swing);
+    else if (state.fishing) { line(23,-25,35,-46,'#e7bd75',3); }
     if (p.attack > 0) { c.beginPath(); c.arc(5, -27, 61, -.7, 1.2); c.strokeStyle = 'rgba(255,232,171,.7)'; c.lineWidth = 4; c.stroke(); }
     if (state.inventory.torch > 0) { line(-21, -18, -22, -42, '#6a4b32', 5); glow(-23, -49, 40, 'rgba(255,179,65,.4)'); path([[-29, -45], [-24, -63], [-17, -48], [-22, -41]], '#ffd577'); }
     c.restore();
+    if(chopping) {
+      const t=worldToScreen(state.target.x,state.target.y,state);
+      const side=t.x<pos.x?-1:1, hit={x:t.x-side*10,y:t.y-57};
+      // Hands, haft and steel blade meet the upright trunk, not the forest floor.
+      line(pos.x+side*48,pos.y-52,hit.x-side*37,hit.y+24,'#392f26',8);
+      line(pos.x+side*48,pos.y-52,hit.x-side*37,hit.y+24,'#e0b776',4);
+      line(hit.x-side*37,hit.y+24,hit.x-side*8,hit.y-3,'#d8b477',6);
+      path([[hit.x-side*15,hit.y-12],[hit.x,hit.y-14],[hit.x+side*3,hit.y+9],[hit.x-side*13,hit.y+6]],'#e3ede2','#384e4b',2);
+      path([[t.x-side*13,hit.y-9],[t.x+side*7,hit.y],[t.x-side*13,hit.y+9]],'#f2c386','#60472f',2);
+      for(let i=0;i<9;i++) {
+        const a=i*.75+state.elapsed*2,r=18+(i%3)*11;
+        const x=hit.x-side*(18+Math.abs(Math.cos(a))*r),y=hit.y+Math.sin(a)*r;
+        path([[x-4,y-2],[x+5,y],[x,y+4]],i%2?'#ffe5ad':'#d99d53');
+      }
+    }
   }
   function footprints(state) {
     for(const f of state.footprints) {
@@ -445,16 +459,15 @@ export function createRenderer(canvas) {
     } else if (!state.buildOpen && !state.wolves.length && (state.fishing || distance(state.player,{x:state.pond.x-state.pond.rx-38,y:state.pond.y})<70)) {
       panel(445,530,365,38);text(state.fishing?'FISHING · wait for the bite…':'E / CLICK · FISH AT THE LAKE',627,555,15,gold,'center','700');
     }
-    if (!canCook && !state.cooking && !state.wolves.length && !state.fishing && state.target && !state.buildOpen && !state.placing) {
+    if (!canCook && !state.cooking && (!state.wolves.length || state.progress>0) && !state.fishing && state.target && !state.buildOpen && !state.placing) {
       const r = state.target, p = worldToScreen(r.x, r.y, state);
       c.beginPath(); c.ellipse(p.x, p.y + 4, r.kind === 'tree' ? 36 : 38, 15, 0, 0, Math.PI * 2); c.strokeStyle = '#ebd68f'; c.lineWidth = 2; c.setLineDash([4, 5]); c.stroke(); c.setLineDash([]);
       const label = r.kind === 'tree' ? 'CHOP TREE' : r.kind === 'rock' ? 'MINE STONE' : 'PICK BERRIES';
-      const x = 625, y = 475;
+      const x = state.camera?.x ?? 625, y = state.camera ? 590 : 475;
       panel(x - 95, y, 190, 41, 'rgba(14,33,29,.92)', '#a4ac73', 20);
       text('E', x - 64, y + 27, 19, gold, 'center', '700'); text(label, x - 43, y + 25, 12, cream, 'left', '700');
       if (state.progress > 0) {
-        c.beginPath(); c.arc(x, 391, 41, -Math.PI / 2, -Math.PI / 2 + state.progress / .72 * Math.PI * 2); c.strokeStyle = '#f2cf7a'; c.lineWidth = 4; c.stroke();
-        text('GATHERING', x, y + 60, 10, gold, 'center', '700');
+        if(!state.camera) {c.beginPath(); c.arc(x, 391, 41, -Math.PI / 2, -Math.PI / 2 + state.progress / .72 * Math.PI * 2); c.strokeStyle = '#f2cf7a'; c.lineWidth = 4; c.stroke();text('GATHERING', x, y + 60, 10, gold, 'center', '700');}
       }
     }
     if (state.placing) {
@@ -515,6 +528,15 @@ export function createRenderer(canvas) {
     const night = nightAmount(state.time);
     sky(state, night);
     ground(state); pond(state); footprints(state);
+    // Fallen timber is distant environmental dressing; never a harvesting target.
+    const timber=worldToScreen(state.fallenTree.x,state.fallenTree.y,state);
+    ellipse(timber.x,timber.y+6,76,13,'rgba(23,38,30,.3)');
+    line(timber.x-65,timber.y-3,timber.x+56,timber.y-22,'#3f382c',27);
+    line(timber.x-65,timber.y-6,timber.x+56,timber.y-25,'#8c693e',20);
+    line(timber.x-43,timber.y-11,timber.x+40,timber.y-25,'#b28c56',3);
+    ellipse(timber.x-65,timber.y-4,11,13,'#d0aa6d','#584630',2);
+    ellipse(timber.x-65,timber.y-4,5,7,'rgba(0,0,0,0)','#977342',1);
+    line(timber.x+17,timber.y-20,timber.x+30,timber.y-44,'#695034',8);
     c.save();
     const objects = [...state.resources.map(r => ({ ...r, type: 'resource' })), ...state.structures.map(r => ({ ...r, type: 'structure' })), ...state.wolves.map(r => ({ ...r, type: 'wolf' })), ...state.wildlife.map(r => ({...r,type:'wildlife'})), { ...state.player, type: 'player' }].sort((a, b) => a.y - b.y);
     const visibleTrees=[];
@@ -526,9 +548,12 @@ export function createRenderer(canvas) {
       else if (object.type === 'wolf') continue;
       else if (object.type === 'structure') { if (object.kind === 'wall') wall(p.x, p.y); else if(object.kind==='tent') tent(p.x,p.y); else fire(p.x, p.y, state.elapsed, 1, object.lit && !state.raining); }
       else if (object.kind === 'tree') {
+        const chopping=state.progress>0 && state.target?.kind==='tree';
+        const harvestTarget=chopping && object.id===state.target.id;
         const left=p.x-202,right=p.x+88,top=p.y-424,bottom=p.y+40;
         const nearPlayer=Math.abs(p.x-worldToScreen(state.player.x,state.player.y,state).x)<125&&p.y>270&&top<440;
-        if(left>18&&right<1262&&top>122&&bottom<635&&!nearPlayer&&!(state.titleView&&left<555)&&!(state.buildOpen&&right>925&&bottom>214)&&!visibleTrees.some(t=>Math.abs(t.x-p.x)<185)) {tree(object,p.x,p.y,state.elapsed);visibleTrees.push(p);} else {
+        if(left>18&&right<1262&&top>122&&bottom<635&&(harvestTarget || (!nearPlayer&&!(state.titleView&&left<555)&&!(state.buildOpen&&right>925&&bottom>214)&&!visibleTrees.some(t=>Math.abs(t.x-p.x)<185)))) {tree(object,p.x,p.y,harvestTarget?0:state.elapsed);visibleTrees.push(p);} else {
+          if(chopping && distance(p,worldToScreen(state.player.x,state.player.y,state))<185) continue;
           ellipse(p.x,p.y+3,20,7,'rgba(39,53,34,.22)');
           path([[p.x-13,p.y],[p.x-13,p.y-12],[p.x+13,p.y-12],[p.x+13,p.y]],'#81613e','#4c4c32',1.5);
           ellipse(p.x,p.y-12,13,5,'#c39e65','#615133',1.5);ellipse(p.x,p.y-12,7,2.5,'rgba(0,0,0,0)','#9b7b4e',1);

@@ -24,8 +24,15 @@ export function stageShot(name, world) {
     world.toast('BUILD YOUR REFUGE / A tent, a fire, a place to stay.');
   } else if(name==='night') {
     walk(1330,930);
-    while(nightAmount(s.time)<.98&&!s.over)tick(STEP);
-    tick(2);tick(.28,{x:1,y:1});world.attack();world.toast('DEFEND THE CAMP / Rain killed the fire. Hold off the pack.');
+    // Harvest the intact left pine through the same gathering input as ordinary play.
+    // Frame its complete crown and the campsite, with the pack behind the survivor.
+    walk(1330,1110);walk(1168,1110);
+    while((nightAmount(s.time)<.98 || !s.raining)&&!s.over)tick(STEP);
+    walk(1168,1046);
+    s.camera={x:415,y:555};
+    tick(.76,{gather:true});
+    if(s.target?.id!==1 || s.target.stock!==23 || s.wolves.length!==3 || !s.raining) throw Error('Replay tree chopping failed');
+    world.toast('FIREWOOD / Chop the standing pine. Rain killed the campfire.');
   } else if(name==='title') {
     s.titleView = true;
     walk(1390,930); world.interact(); tick(2.65);

@@ -15,7 +15,8 @@ export function createWorld(seed = 7) {
         {kind:'rabbit',x:1250,y:1140,homeX:1250,homeY:1140,facing:1,phase:2},
       ], resources: [], decor: [], structures: [], wolves: [], drops: [], particles: [],
       fishing: null, fishFlash: 0, cooking: null, roastFish: 0, resting: false, score: 0, kills: 0, gathered: 0, selected: 5, target: null, progress: 0,
-      titleView: false,
+      titleView: false, camera: null,
+      fallenTree: { x:1810, y:1060 },
       buildOpen: false, placing: null, pointer: { x: HOME.x + 65, y: HOME.y + 45 },
       toast: 'The wild is quiet. Gather before dusk.', toastLife: 5, spawnTimer: 0, nightIndex: -1, over: false,
       pond: { x: 1595, y: 930, rx: 166, ry: 136 },
@@ -180,7 +181,7 @@ export function createWorld(seed = 7) {
     state.wolves = state.wolves.filter(w => w.health > 0);
   }
   function spawnWolf(index) {
-    const angles = [-.2, 1.0, 3.5, 4.6, 2.4];
+    const angles = [-.2, .55, 3.5, 4.6, 2.4];
     const p = state.player;
     let a = angles[index % angles.length] + random() * .12, x, y;
     for (let tries = 0; tries < 32; tries++, a -= .24) {
@@ -258,7 +259,7 @@ export function createWorld(seed = 7) {
         state.progress -= .72; resource.stock--;
         const item = resource.kind === 'tree' ? 'wood' : resource.kind === 'rock' ? 'stone' : 'berries';
         state.inventory[item]++; state.gathered++; state.score += 8;
-        float('+1 ' + item[0].toUpperCase() + item.slice(1), p.x + 14, p.y - 58, item === 'berries' ? '#ffd2d2' : '#ffe7a8');
+        float('+1 ' + item[0].toUpperCase() + item.slice(1), resource.kind==='tree'?resource.x-100:p.x+14, resource.kind==='tree'?resource.y-145:p.y-58, item === 'berries' ? '#ffd2d2' : '#ffe7a8');
       }
     } else state.progress = 0;
     if (input.attack) attack();
