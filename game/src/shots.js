@@ -1,6 +1,6 @@
 import { STEP, distance, nightAmount } from './config.js';
 
-// Replay ordinary walking, gathering, crafting, fishing and gardening; no injected inventory or entities.
+// Replay ordinary walking, gathering, crafting, fishing and cooking; no injected inventory or entities.
 export function stageShot(name, world) {
   world.reset();
   const s=world.state;
@@ -27,8 +27,10 @@ export function stageShot(name, world) {
     tick(2);world.toast('THE PACK IS CLOSE / Keep the last light burning.');
   } else if(name==='title') {
     s.titleView = true;
-    walk(1360,930); world.interact(); tick(.8); world.interact(); tick(8.2);
-    world.toast('GARDENING / Plant · water · harvest vegetables for food.');
+    walk(1390,930); world.interact(); tick(2.65);
+    walk(1360,930); world.interact(); tick(1.2);
+    if (!s.cooking) throw Error('Replay cooking failed');
+    world.toast('COOKING / Roast the catch. Keep the embers alive.');
   } else {
     walk(1390,930);
     world.interact();tick(2.65);
