@@ -2,7 +2,8 @@ import { CYCLE, HOME, WORLD, RECIPES, ITEMS, clamp, distance, nightAmount } from
 import { createRandom } from './random.js';
 import { signal, banner, stepFeel } from './feel.js';
 import { stepParticles } from './particles.js';
-import { UPGRADES, TOOLS, dawnChoices, gatherSpeed, hasRoom } from './progression.js';
+import { UPGRADES, TOOLS, dawnChoices, gatherSpeed, hasRoom, packCapacity, packUsed } from './progression.js';
+import { hero, HEROES, JOBS, costs, attackRange, attackDamage, damageScale } from './heroes.js';
 import { updateQuests } from './quests.js';
 
 /** Seeded ecology, survival rules, inventory, building and combat. Rendering has no authority. */
@@ -12,13 +13,14 @@ export function createWorld(seed = 7) {
   function reset() {
     random = createRandom(seed);
     Object.assign(state, {
-      seed, time: 12, elapsed: 0, day: 1, player: { ...HOME, health: 100, hunger: 100, warmth: 100, facing: 1, walk: 0, hurt: 0, attack: 0, cooldown: 0 },
+      seed, hero: 'warrior', job: 'woodcutter', time: 12, elapsed: 0, day: 1, player: { ...HOME, maxHealth:110, health: 110, hunger: 100, warmth: 100, facing: 1, walk: 0, hurt: 0, attack: 0, cooldown: 0 },
       inventory: { wood: 0, stone: 0, berries: 0, meat: 0, torch: 0, axe: 1, fish: 0,iron:0,pelt:0 },
       upgrades:{axe:0,hide:0,pockets:0,warm:0,fish:0,speed:0},tools:{stoneaxe:false,ironaxe:false,spear:false,cloak:false,lantern:false},
-      dawns:0,pendingDraft:null,questDone:Array(8).fill(false),craftTab:'camp',craftPage:0,alphaSpawned:false,alphaDefeated:false,
+      dawns:0,pendingDraft:null,questDone:Array(10).fill(false),craftTab:'camp',craftPage:0,alphaSpawned:false,alphaDefeated:false,
+      monsters:[],projectiles:[],blasts:[],demonSpawned:false,demonDefeated:false,crown:false,hordeNight:0,
       driedBerries:0,boars:[{x:1850,y:1280,homeX:1850,homeY:1280,health:5,bite:0,phase:0,facing:-1,mode:'roam',timer:0,vx:0,vy:0}],lightSafe:false,
       effects:[],fxSeed:seed+712,fxClock:0,events:[],eventSerial:0,feel:{shake:0,flash:0,banner:null},audioOn:false,
-      stats:{wood:0,fish:0,roasted:0,streak:0,bestStreak:0},
+      stats:{wood:0,chops:0,fish:0,catches:0,roasted:0,monsters:0,streak:0,bestStreak:0},
       raining: false, won: false, footprints: [], footTimer: 0, wildlife: [
         {kind:'deer',x:1430,y:1170,homeX:1430,homeY:1170,facing:1,phase:0},
         {kind:'rabbit',x:1250,y:1140,homeX:1250,homeY:1140,facing:1,phase:2},
@@ -121,12 +123,12 @@ export function createWorld(seed = 7) {
     if (!['berries', 'meat', 'fish'].includes(item)) return false;
     const roasted = item === 'fish' && state.roastFish > 0, dried=item==='berries'&&state.driedBerries>0;
     if (!roasted && !dried && state.inventory[item] < 1) { toast('No food in this slot. Gather berries with E.'); return false; }
-    if (state.player.hunger > 98 && state.player.health > 98) { toast('You are already well fed.'); return false; }
+    if (state.player.hunger > 98 && state.player.health > state.player.maxHealth-2) { toast('You are already well fed.'); return false; }
     if (roasted) state.roastFish--; else if(dried)state.driedBerries--;else state.inventory[item]--;
     signal(state,'eat');
-    const hunger = roasted ? 48 : dried?32:item === 'meat' ? 36 : item === 'fish' ? 30 : 18;
+    const hunger = roasted ? (state.job==='cook'?60:48) : dried?(state.job==='cook'?40:32):item === 'meat' ? 36 : item === 'fish' ? 30 : 18;
     state.player.hunger = Math.min(100, state.player.hunger + hunger);
-    state.player.health = Math.min(100, state.player.health + (roasted || item === 'meat' ? 9 : 4));
+    state.player.health = Math.min(state.player.maxHealth, state.player.health + (roasted || item === 'meat' ? 9 : 4));
     float('+' + hunger + ' Hunger', state.player.x, state.player.y - 60, '#c8ee9d');
     return true;
   }
@@ -148,7 +150,7 @@ export function createWorld(seed = 7) {
         toast(moved?`${withdraw?'WITHDREW':'STORED'} ${moved} supplies / E store · Shift+E withdraw`:'CHEST / E stores supplies · Shift+E withdraws');if(moved)signal(state,'gather');return true;
       }
       if(utility.kind==='rack'){
-        if(utility.ready&&hasRoom(state)){utility.ready=false;state.driedBerries++;toast('+1 Dried Berries / Press 3 for 32 hunger.');signal(state,'gather');}
+        if(utility.ready&&hasRoom(state)){utility.ready=false;state.driedBerries++;toast('+1 Dried Berries / Press 3 for '+(state.job==='cook'?40:32)+' hunger.');signal(state,'gather');}
         else if(!utility.ready&&!utility.timer&&state.inventory.berries>0){state.inventory.berries--;utility.timer=6;toast('DRYING / Return in six seconds.');signal(state,'build');}
         else toast(utility.ready?'Pack full. Make room for dried food.':utility.timer?'Berries are drying.':'Bring a berry to dry.');return true;
       }
@@ -178,7 +180,7 @@ export function createWorld(seed = 7) {
     if(state.pendingDraft || state.over)return false;
     const recipe = RECIPES.find(r => r.kind === kind);
     if (!recipe) return false;
-    if (!Object.entries(recipe.cost).every(([item, count]) => state.inventory[item] >= count)) { toast('Gather more supplies for ' + recipe.name + '.'); return false; }
+    if (!Object.entries(costs(state,recipe.cost)).every(([item, count]) => state.inventory[item] >= count)) { toast('Gather more supplies for ' + recipe.name + '.'); return false; }
     state.placing = kind; state.buildOpen = false;
     toast('Choose clear ground nearby · click to build · Esc cancels');
     return true;
@@ -193,8 +195,8 @@ export function createWorld(seed = 7) {
     const kind = state.placing, recipe = RECIPES.find(r => r.kind === kind);
     if (!recipe) return false;
     if (!canPlace(kind, x, y)) { toast('Find clear ground within the dashed circle.'); return false; }
-    if (!Object.entries(recipe.cost).every(([k, v]) => state.inventory[k] >= v)) return false;
-    for (const [k, v] of Object.entries(recipe.cost)) state.inventory[k] -= v;
+    if (!Object.entries(costs(state,recipe.cost)).every(([k, v]) => state.inventory[k] >= v)) return false;
+    for (const [k, v] of Object.entries(costs(state,recipe.cost))) state.inventory[k] -= v;
     if (kind === 'torch') state.inventory.torch++;
     else if(kind==='lantern')state.tools.lantern=true;
     else state.structures.push({ kind, x, y, builtAt: state.elapsed, ...(kind === 'campfire' ? {lit: !state.raining} : {}),...(kind==='chest'?{storage:{}}:{}),...(['snare','rack'].includes(kind)?{ready:false,timer:0}:{}),...(kind==='spike'?{charges:3,cooldown:0}:{}) });
@@ -204,20 +206,50 @@ export function createWorld(seed = 7) {
     float('Built: ' + recipe.name, x, y - 35);
     return true;
   }
-  function attack() {
-    if(state.pendingDraft || state.over)return;
-    const p = state.player;
-    if (p.cooldown > 0) return;
-    p.cooldown = .48; p.attack = .28;
-    for (const w of state.wolves) {
-      if (w.health <= 0 || distance(w, p) > (state.tools.spear?150:92)) continue;
-      damageWolf(w,state.tools.spear?2:1);
+  function chooseHero(id){
+    if(state.elapsed>0||!HEROES.some(h=>h.id===id))return false;
+    state.hero=id;state.player.maxHealth=hero(state).hp;state.player.health=hero(state).hp;return true;
+  }
+  function chooseJob(id){if(state.elapsed>0||!JOBS.some(j=>j.id===id))return false;state.job=id;return true;}
+  function enemies(){return [...state.wolves,...state.boars,...state.monsters].filter(e=>e.health>0);}
+  function hurtPlayer(amount){
+    const damage=amount*damageScale(state);state.player.health-=damage;state.player.hurt=.75;
+    signal(state,'bite');float('−'+Number(damage.toFixed(2))+' Health',state.player.x,state.player.y-285,'#ff9f93');
+    if(state.hero==='knight'){state.player.shieldFlash=.4;float('ARMOR',state.player.x+60,state.player.y-175,'#d9efff');}
+  }
+  function damageEnemy(e,damage,critical=false){
+    if(e.health<=0)return;
+    if(state.wolves.includes(e)){damageWolf(e,damage);}
+    else {
+      e.health-=damage;e.hurt=.25;signal(state,'hit',{x:e.x,y:e.y});float('−'+Number(damage.toFixed(2)),e.x,e.y-110);
+      if(state.boars.includes(e)){e.mode='stunned';e.timer=.6;if(e.health<=0){state.drops.push({kind:'meat',count:state.job==='hunter'?2:1,x:e.x,y:e.y});state.score+=50;}}
+      else if(e.health<=0){
+        state.stats.monsters++;state.score+=e.kind==='demon'?500:45;
+        if(e.kind==='demon'){
+          state.demonDefeated=true;state.crown=true;state.drops.push({kind:'crown',x:e.x,y:e.y});state.won=true;state.over=true;
+          banner(state,'DEMON KING SLAIN — TRUE VICTORY','The Demon Crown is yours.');signal(state,'upgrade');
+          updateQuests(state,q=>signal(state,'quest'));
+        }
+      }
     }
-    for(const boar of state.boars)if(distance(boar,p)<(state.tools.spear?150:92)){
-      boar.health-=state.tools.spear?2:1;signal(state,'hit',{x:boar.x,y:boar.y});float('−'+(state.tools.spear?2:1),boar.x,boar.y-110);boar.mode='stunned';boar.timer=.6;
-      if(boar.health<=0){state.drops.push({kind:'meat',x:boar.x,y:boar.y});state.score+=50;}
-    }state.boars=state.boars.filter(b=>b.health>0);
-    state.wolves = state.wolves.filter(w => w.health > 0);
+    if(critical)float('CRIT −'+Number(damage.toFixed(2)),e.x-35,e.y-155,'#ffdd77');
+  }
+  function attack(aim){
+    if(state.pendingDraft || state.over)return;
+    const p=state.player,h=hero(state);if(p.cooldown>0)return;
+    p.cooldown=h.cooldown;p.attack=.28;
+    const range=attackRange(state),targets=enemies().filter(e=>distance(e,p)<=range).sort((a,b)=>distance(a,aim||p)-distance(b,aim||p));
+    const critical=state.hero==='assassin'&&random()<.25,damage=attackDamage(state,critical);
+    if(state.hero==='archer'){
+      const target=targets[0],point=target||aim||{x:p.x+p.facing*range,y:p.y};
+      const d=distance(p,point)||1;state.projectiles.push({x:p.x,y:p.y,dx:(point.x-p.x)/d,dy:(point.y-p.y)/d,left:range,target,damage,critical});signal(state,'arrow');
+    }else if(state.hero==='wizard'){
+      const target=targets[0];let point=target||aim||{x:p.x+p.facing*range,y:p.y};const d=distance(p,point)||1;
+      if(d>range)point={x:p.x+(point.x-p.x)/d*range,y:p.y+(point.y-p.y)/d*range};
+      state.blasts.push({x:point.x,y:point.y,radius:120,life:.45});signal(state,'magic');
+      for(const e of enemies())if(distance(e,point)<=120)damageEnemy(e,damage);
+    }else for(const e of targets)damageEnemy(e,damage,critical);
+    state.boars=state.boars.filter(b=>b.health>0);state.wolves=state.wolves.filter(w=>w.health>0);state.monsters=state.monsters.filter(m=>m.health>0);
   }
   function damageWolf(w,damage,origin=state.player){
       if(w.health<=0)return;
@@ -225,17 +257,18 @@ export function createWorld(seed = 7) {
       signal(state,'hit',{x:w.x,y:w.y});
       const d = distance(w, origin) || 1;
       move(w, (w.x - origin.x) / d * 45, (w.y - origin.y) / d * 45, 10, true, true);
-      float('−'+damage, w.x, w.y - 115, '#ffb6a2');
+      float('−'+Number(damage.toFixed(2)), w.x, w.y - 115, '#ffb6a2');
       if (w.health <= 0) {
         state.kills++; state.score += 70;
         state.stats.streak++;state.stats.bestStreak=Math.max(state.stats.bestStreak,state.stats.streak);
-        state.drops.push({ kind: w.alpha?'pelt':'meat', x: w.x, y: w.y });
+        state.drops.push({ kind: w.alpha?'pelt':'meat', count:state.job==='hunter'&&!w.alpha?2:1, x: w.x, y: w.y });
+        if(w.alpha&&state.job==='hunter')state.drops.push({kind:'meat',count:1,x:w.x+12,y:w.y});
         if(w.alpha){state.alphaDefeated=true;banner(state,'ALPHA DEFEATED','Claim its pelt. Craft the Warm Cloak.');signal(state,'upgrade');}
         toast(w.alpha?'Alpha Pelt dropped / Pick it up to craft the Warm Cloak.':'Wolf driven back. Collect its meat.');
       }
   }
   function spawnWolf(index) {
-    const angles = [-.2, .55, 1.4, 4.6, 2.4];
+    const angles = [-.85, .55, 1.4, 4.6, 2.4];
     const p = state.player;
     let a = angles[index % angles.length] + random() * .12, x, y;
     for (let tries = 0; tries < 32; tries++, a -= .24) {
@@ -246,6 +279,61 @@ export function createWorld(seed = 7) {
     if(animalBlocked(x,y,18)) return;
     state.wolves.push({ x, y, health: 3, bite: 0, hurt: 0, phase: random() * 6, facing: -1 });
   }
+  // Horde ecology shares the wolves' collision and Last Light boundaries.
+  const monsterRules={goblin:{hp:2,speed:70,damage:8},skeleton:{hp:3,speed:45,damage:10},slime:{hp:4,speed:30,damage:6},demon:{hp:30,speed:35,damage:25}};
+  function spawnMonster(kind,index=0,origin=state.player){
+    const rule=monsterRules[kind];let x,y;
+    for(let t=0;t<40;t++){
+      const angle=([.1,.65,-.65,1.15,-1.15,.4,-.4,1.45,-1.45][index%9])+t*.27;
+      x=clamp(origin.x+Math.cos(angle)*(kind==='demon'?450:480),45,WORLD.width-45);
+      y=clamp(origin.y+Math.sin(angle)*320,45,WORLD.height-45);
+      if(!animalBlocked(x,y,18)&&lightDepth(x,y)<=0)break;
+    }
+    if(animalBlocked(x,y,18))return;
+    state.monsters.push({kind,x,y,health:rule.hp,maxHealth:rule.hp,bite:0,hurt:0,phase:index,facing:-1,summon:20,slam:0,slamCooldown:3,slamPoint:null});
+  }
+  function spawnHorde(index){
+    state.hordeNight=index+1;
+    const types=index===1?['goblin','goblin','goblin','goblin','skeleton','skeleton']:['goblin','goblin','goblin','goblin','skeleton','skeleton','skeleton','slime','slime'];
+    types.forEach((kind,i)=>spawnMonster(kind,i));
+    banner(state,'THE HORDE APPROACHES',`NIGHT ${index+1} · Goblins, skeletons${index>1?' and slimes':''} at the treeline`);
+  }
+  function stepHorde(dt,night){
+    if(state.elapsed>=330&&!state.demonSpawned){state.demonSpawned=true;spawnMonster('demon',3);banner(state,'RAJA IBLIS — THE DEMON KING','FINAL BOSS · Break his crown before the third dawn');signal(state,'alpha');}
+    for(const arrow of state.projectiles){
+      const step=Math.min(arrow.left,520*dt);arrow.x+=arrow.dx*step;arrow.y+=arrow.dy*step;arrow.left-=step;
+      const victim=enemies().find(e=>distance(e,arrow)<24);
+      if(victim){damageEnemy(victim,arrow.damage,arrow.critical);arrow.left=0;}
+    }
+    state.projectiles=state.projectiles.filter(a=>a.left>0);
+    for(const blast of state.blasts)blast.life-=dt;state.blasts=state.blasts.filter(b=>b.life>0);
+    // New summons start moving next tick; mutation cannot extend this iteration.
+    for(const m of [...state.monsters]){
+      if(m.health<=0)continue;const r=monsterRules[m.kind],p=state.player,d=distance(m,p)||1;
+      m.bite-=dt;m.hurt=Math.max(0,m.hurt-dt);m.phase+=dt*7;
+      if(m.kind==='demon'){
+        m.summon-=dt;m.slamCooldown-=dt;
+        if(m.summon<=0){spawnMonster('goblin',state.stats.monsters+1,m);spawnMonster('goblin',state.stats.monsters+3,m);m.summon+=20;banner(state,'THE KING SUMMONS','Two goblins answer the crown.');}
+        if(m.slam>0){
+          m.slam=Math.max(0,m.slam-dt);
+          if(m.slam===0){state.blasts.push({...m.slamPoint,radius:120,life:.5,enemy:true});signal(state,'slam');if(distance(p,m.slamPoint)<120&&!underTent()&&lightDepth(p.x,p.y)<=0)hurtPlayer(15);m.slamPoint=null;m.slamCooldown=5;}
+          continue;
+        }
+        if(d<120&&m.slamCooldown<=0){m.slam=.7;m.slamPoint={x:m.x,y:m.y};continue;}
+      }
+      let angle=Math.atan2(p.y-m.y,p.x-m.x);if(night<.2&&m.kind!=='demon')angle+=Math.PI;
+      for(const offset of [0,.5,-.5,1,-1,1.57,-1.57,2.4,-2.4,Math.PI]){
+        const a=angle+offset,nx=m.x+Math.cos(a)*25,ny=m.y+Math.sin(a)*25;
+        if(!animalBlocked(nx,ny,14)&&(!lightDepth(nx,ny)||lightDepth(nx,ny)<lightDepth(m.x,m.y))){angle=a;break;}
+      }
+      move(m,Math.cos(angle)*r.speed*dt,Math.sin(angle)*r.speed*dt,14,true,true);m.facing=Math.cos(angle)<0?-1:1;
+      for(const trap of state.structures)if(trap.kind==='spike'&&trap.charges>0&&trap.cooldown<=0&&distance(m,trap)<45){trap.charges--;trap.cooldown=.9;damageEnemy(m,2);}
+      if(m.health>0&&distance(m,p)<38&&m.bite<=0&&p.hurt<=0&&!underTent()&&lightDepth(p.x,p.y)<=0){hurtPlayer(r.damage);m.bite=1.3;}
+    }
+    state.monsters=state.monsters.filter(m=>m.health>0&&(m.kind==='demon'||night>=.15||distance(m,state.player)<550));
+    if(!state.monsters.length)state.hordeNight=0;
+    state.wolves=state.wolves.filter(w=>w.health>0);state.boars=state.boars.filter(b=>b.health>0);
+  }
   function craft(kind){
     if(state.pendingDraft||state.over)return false;
     const recipe=TOOLS.find(t=>t.kind===kind);
@@ -253,8 +341,8 @@ export function createWorld(seed = 7) {
     if(recipe.requires==='stoneaxe'&&!state.tools.stoneaxe){toast('Forge a Stone Axe first.');return false;}
     if(kind==='ironaxe'&&!state.structures.some(s=>s.kind==='workbench')){toast('Build a Workbench to unlock iron forging.');return false;}
     if(recipe.requires==='alpha'&&!state.alphaDefeated){toast('Defeat the Alpha Wolf and collect its pelt.');return false;}
-    if(!Object.entries(recipe.cost).every(([k,v])=>state.inventory[k]>=v)){toast('Gather supplies for '+recipe.name+'.');return false;}
-    for(const [k,v]of Object.entries(recipe.cost))state.inventory[k]-=v;
+    if(!Object.entries(costs(state,recipe.cost,true)).every(([k,v])=>state.inventory[k]>=v)){toast('Gather supplies for '+recipe.name+'.');return false;}
+    for(const [k,v]of Object.entries(costs(state,recipe.cost,true)))state.inventory[k]-=v;
     state.tools[kind]=true;state.score+=80;signal(state,'build');banner(state,recipe.name.toUpperCase()+' CRAFTED',recipe.detail);return true;
   }
   function chooseUpgrade(index){
@@ -270,25 +358,25 @@ export function createWorld(seed = 7) {
     stepFeel(state,dt);stepParticles(state,dt);
     updateWeather();
     const p = state.player, night = nightAmount(state.time);
-    p.hurt = Math.max(0, p.hurt - dt); p.attack = Math.max(0, p.attack - dt); p.cooldown = Math.max(0, p.cooldown - dt);
+    p.hurt = Math.max(0, p.hurt - dt); p.attack = Math.max(0, p.attack - dt); p.cooldown = Math.max(0, p.cooldown - dt);p.shieldFlash=Math.max(0,(p.shieldFlash||0)-dt);
     state.toastLife = Math.max(0, state.toastLife - dt);
     state.fishFlash = Math.max(0, state.fishFlash - dt);
     const warm = isSheltered();
     state.lightSafe=lightDepth(p.x,p.y)>0;
     const chill=!underTent()&&!state.tools.cloak?((state.raining?2.4:0)+(night>.5&&!state.lightSafe?.7:0)):0;
-    p.warmth = clamp(p.warmth + dt * (chill>0?-chill*Math.pow(.5,state.upgrades.warm):warm||state.tools.cloak?8:1.5), 0, 100);
+    p.warmth = clamp(p.warmth + dt * (chill>0?-chill*Math.pow(.5,state.upgrades.warm)*hero(state).warmth:warm||state.tools.cloak?8:1.5), 0, 100);
     if (!underTent() && p.warmth <= 0) p.health -= dt * 1.6;
     if (state.resting && !underTent()) state.resting = false;
     p.hunger = Math.max(0, p.hunger - dt * (night > .5 ? .55 : .34) * (warm ? .55 : 1));
     if (p.hunger <= 0) p.health -= dt * 4;
-    else if (p.hunger > 65 && p.health < 100) p.health = Math.min(100, p.health + dt * .35);
+    else if (p.hunger > 65 && p.health < p.maxHealth) p.health = Math.min(p.maxHealth, p.health + dt * .35);
     let dx = input.x || 0, dy = input.y || 0;
     const magnitude = Math.hypot(dx, dy);
     const gathering = input.gather && !magnitude;
     if (magnitude) { state.fishing = null; state.resting = false; state.cooking = null;
       dx /= magnitude; dy /= magnitude;
       const ox=p.x, oy=p.y;
-      move(p, dx * 155 * (1+state.upgrades.speed*.15) * dt, dy * 155 * (1+state.upgrades.speed*.15) * dt);
+      move(p, dx * 155 * hero(state).speed * (1+state.upgrades.speed*.15) * dt, dy * 155 * hero(state).speed * (1+state.upgrades.speed*.15) * dt);
       state.footTimer -= dt;
       if (distance(p,{x:ox,y:oy})>.1 && state.footTimer<=0) {
         state.footTimer=.16;
@@ -303,26 +391,27 @@ export function createWorld(seed = 7) {
     if (state.cooking && (!fireLit(state.cooking.fire) || distance(p,state.cooking.fire)>=110)) state.cooking=null;
     if (state.cooking) {
       state.cooking.timer += dt;
-      if (state.cooking.timer >= 3) {
+      if (state.cooking.timer >= (state.job==='cook'?2:3)) {
         if (state.inventory.fish > 0) {
           state.inventory.fish--; state.roastFish++; state.score += 10;
           state.stats.roasted++;signal(state,'cook');
-          toast('+1 Roast Fish / Press 7 to restore 48 hunger.');
+          toast('+1 Roast Fish / Press 7 to restore '+(state.job==='cook'?60:48)+' hunger.');
           float('+1 Roast Fish', p.x, p.y - 60, '#ffd393');
         }
         state.cooking = null;
       }
     }
-    if (state.resting) p.health = Math.min(100, p.health + dt * 6);
+    if (state.resting) p.health = Math.min(p.maxHealth, p.health + dt * 6);
     if (state.fishing && !atFishingSpot()) state.fishing=null;
     if (state.fishing) {
       state.fishing.timer += dt;
-      if (state.fishing.timer >= 2.4*Math.pow(.65,state.upgrades.fish)) {
+      if (state.fishing.timer >= 2.4*Math.pow(.65,state.upgrades.fish)*(state.job==='fisher'?.6:1)) {
         if(!hasRoom(state)){toast('Pack full / Eat or craft to free a supply slot.');state.fishing=null;}else {
-        state.inventory.fish++; state.score += 15; state.fishFlash = 1.5;
-        state.stats.fish++;signal(state,'fish');
-        float('+1 Fish', p.x + 130, p.y - 130, '#fff2bd');
-        toast('+1 Fish / Press 7 to eat and restore 30 hunger.');
+        state.stats.catches++;const bonus=state.job==='fisher'&&state.stats.catches%3===0?1:0;
+        const amount=Math.min(1+bonus,Math.max(0,packCapacity(state)-packUsed(state)));state.inventory.fish+=amount; state.score += 15; state.fishFlash = 1.5;
+        state.stats.fish+=amount;signal(state,'fish');
+        float('+'+amount+' Fish', p.x + 130, p.y - 130, '#fff2bd');
+        toast('+'+amount+' Fish / Press 7 to eat and restore 30 hunger.');
         state.fishing.timer = 0;
         }
       }
@@ -338,7 +427,7 @@ export function createWorld(seed = 7) {
         state.progress -= .72; resource.stock--;
         const item = resource.kind === 'tree' ? 'wood' : resource.kind === 'rock' ? 'stone' : resource.kind==='iron'?'iron':'berries';
         state.inventory[item]++; state.gathered++; state.score += 8;
-        if(item==='wood')state.stats.wood++;
+        if(item==='wood'){state.stats.chops++;state.stats.wood++;if(state.job==='woodcutter'&&state.stats.chops%5===0&&hasRoom(state)){state.inventory.wood++;state.stats.wood++;state.gathered++;float('BONUS +1 Wood',resource.x-110,resource.y-185);}}
         signal(state,item==='wood'?'chop':'gather',{x:resource.x,y:resource.y});
         float('+1 ' + item[0].toUpperCase() + item.slice(1), resource.kind==='tree'?resource.x-100:p.x+14, resource.kind==='tree'?resource.y-145:p.y-58, item === 'berries' ? '#ffd2d2' : '#ffe7a8');
       }
@@ -363,7 +452,8 @@ export function createWorld(seed = 7) {
         }
         toast('Nightfall. Stay close to the fire.');
         banner(state,index===2?'DAY 3 — THE LAST NIGHT':`NIGHT ${index+1} — THE PACK GROWS`,'Keep a fire alive. Watch the treeline.');signal(state,'growl');
-        if(index>=2&&!state.alphaDefeated)banner(state,'ALPHA WOLF APPROACHES','NIGHT 3 · Defeat the pack leader for its pelt.');
+        if(index>=1){spawnHorde(index);}
+        if(index>=2&&!state.alphaDefeated)banner(state,'ALPHA WOLF APPROACHES','NIGHT 3 HORDE · Defeat the pack leader for its pelt.');
       }
       state.spawnTimer += dt;
       if (state.spawnTimer > 28 && state.wolves.length < 6) { spawnWolf(state.wolves.length); state.spawnTimer = 0; }
@@ -392,10 +482,7 @@ export function createWorld(seed = 7) {
       for(const trap of state.structures)if(trap.kind==='spike'&&trap.charges>0&&trap.cooldown<=0&&distance(w,trap)<45){trap.charges--;trap.cooldown=.9;damageWolf(w,2,trap);}
       if(w.health<=0)continue;
       if (!underTent() && d < 36 && w.bite <= 0 && p.hurt <= 0) {
-        const damage=(w.alpha?20:12)*Math.pow(.75,state.upgrades.hide);
-        p.health -= damage; p.hurt = .75; w.bite = 1.3;
-        signal(state,'bite');
-        float('−'+Math.ceil(damage)+' Health', p.x, p.y - 285, '#ff9f93');
+        hurtPlayer(w.alpha?20:12);w.bite=1.3;
       }
     }
     state.wolves=state.wolves.filter(w=>w.health>0);
@@ -405,7 +492,7 @@ export function createWorld(seed = 7) {
       if(boar.mode==='windup'&&boar.timer<=0){boar.mode='charge';boar.timer=.8;signal(state,'growl');}
       if(boar.mode==='charge'){
         const before={x:boar.x,y:boar.y};move(boar,boar.vx*280*dt,boar.vy*280*dt,15,true);
-        if(distance(boar,p)<42&&boar.bite<=0&&!underTent()){const damage=15*Math.pow(.75,state.upgrades.hide);p.health-=damage;p.hurt=.75;boar.bite=1.5;signal(state,'bite');float('−'+Math.ceil(damage)+' Charge',p.x,p.y-285,'#ffb69b');}
+        if(distance(boar,p)<42&&boar.bite<=0&&!underTent()){hurtPlayer(15);boar.bite=1.5;}
         if(boar.timer<=0||distance(boar,before)<dt*10){boar.mode='stunned';boar.timer=1.1;}
       }else if(boar.mode==='roam'){
         const d=distance(boar,p);if(night<.3&&d<230&&d>45){boar.mode='windup';boar.timer=.7;boar.vx=(p.x-boar.x)/d;boar.vy=(p.y-boar.y)/d;banner(state,'BOAR CHARGE','Sidestep the warning. Strike after it rushes past.');}
@@ -415,8 +502,10 @@ export function createWorld(seed = 7) {
     if (night < .15) state.wolves = state.wolves.filter(w => distance(w, p) < 550);
     state.drops = state.drops.filter(drop => {
       if (distance(drop, p) > 45 || !hasRoom(state)) return true;
-      state.inventory[drop.kind]++; float(drop.kind==='pelt'?'+1 Alpha Pelt':'+1 Meat', p.x, p.y - 170);signal(state,'gather');return false;
+      if(drop.kind==='crown')return true;
+      const amount=Math.min(drop.count||1,packCapacity(state)-packUsed(state));state.inventory[drop.kind]+=amount;drop.count=(drop.count||1)-amount;float(drop.kind==='pelt'?'+1 Alpha Pelt':'+'+amount+' Meat',p.x,p.y-170);signal(state,'gather');return drop.count>0;
     });
+    stepHorde(dt,night);
     for (const a of state.wildlife) {
       if(a.caught){a.respawn-=dt;if(a.respawn<=0){a.caught=false;a.x=a.homeX;a.y=a.homeY;}else continue;}
       freeAnimal(a);
@@ -452,11 +541,11 @@ export function createWorld(seed = 7) {
     state.footprints=state.footprints.filter(f=>f.life>0).slice(-60);
     for (const particle of state.particles) { particle.life -= dt; particle.y -= dt * 19; }
     state.particles = state.particles.filter(part => part.life > 0);
-    p.health = clamp(p.health, 0, 100);
+    p.health = clamp(p.health, 0, p.maxHealth);
     if (state.elapsed >= CYCLE*3 && p.health>0) { state.won=true; state.over=true; state.day=3; }
     if (p.health <= 0) { p.health = 0; state.over = true; }
     updateQuests(state,q=>{signal(state,'quest');toast('QUEST COMPLETE / '+q.name);});
   }
   reset();
-  return { state, reset, step, eat, attack, chooseBuild, canPlace, place, toast, nearestResource, blocked, interact, atFishingSpot, underTent, isSheltered, fireLit,craft,chooseUpgrade,lightDepth };
+  return { state, reset, step, eat, attack, chooseBuild, canPlace, place, toast, nearestResource, blocked, interact, atFishingSpot, underTent, isSheltered, fireLit,craft,chooseUpgrade,lightDepth,chooseHero,chooseJob };
 }

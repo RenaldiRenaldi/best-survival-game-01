@@ -34,6 +34,9 @@ export function createAudio() {
     else if(type==='eat' || type==='cook') {tone(350,.08,.1,'triangle',180);tone(520,.14,.07,'sine',720,.08);}
     else if(type==='growl' || type==='alpha') {tone(type==='alpha'?49:75,.65,.15,'sawtooth',35);tone(93,.5,.06,'triangle',48);}
     else if(type==='bite') {tone(96,.23,.24,'sawtooth',28);tone(780,.09,.08,'square',160);}
+    else if(type==='arrow')tone(1300,.12,.08,'triangle',250);
+    else if(type==='magic'){tone(250,.4,.08,'sine',1200);tone(530,.35,.06,'triangle',900);}
+    else if(type==='slam'){tone(80,.5,.22,'sawtooth',20);}
     else if(type==='hit') tone(190,.12,.16,'triangle',45);
     else if(type==='upgrade' || type==='quest') [392,494,587].forEach((n,i)=>tone(n,.5,.08,'sine',n,i*.1));
     else if(type==='fish') {tone(750,.12,.09,'sine',1200);tone(1000,.15,.08,'sine',1500,.12);}

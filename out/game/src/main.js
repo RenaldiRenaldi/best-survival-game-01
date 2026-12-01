@@ -1,3 +1,4 @@
+import {HEROES,JOBS,attackRange} from './heroes.js';
 import { STEP, ITEMS, RECIPES } from './config.js';
 import { TOOLS } from './progression.js';
 import { createWorld } from './world.js';
@@ -17,7 +18,7 @@ window.addEventListener('keydown',unlockAudio);
 const canvas = document.getElementById('game');
 const renderer = createRenderer(canvas);
 const status = document.getElementById('status');
-let screen = 'title';
+let screen = 'select';
 
 if (params.has('shot')) {
   const scene = stageShot(params.get('shot'), world);
@@ -27,13 +28,22 @@ if (params.has('shot')) {
 } else {
   const input = createInput(canvas);
   let last = performance.now(), accumulator = 0;
-  function start() { world.reset(); screen = 'play'; status.textContent = 'Survive Emberwild. Gather with E, build with B.'; }
+  function start(reset=false) { const h=world.state.hero,j=world.state.job;if(reset){world.reset();world.chooseHero(h);world.chooseJob(j);} screen = 'play'; status.textContent = 'Survive Emberwild. Gather with E, build with B.'; }
   function handleActions() {
     for (const action of input.takeActions()) {
       const firstAudioGesture=audioUnlockGesture;audioUnlockGesture=false;
       if(action.code==='KeyM' || (action.type==='click' && action.x<278 && action.y>84 && action.y<120)) {if(!firstAudioGesture)audio.toggle();continue;}
-      if (screen === 'title') { if (action.type === 'click' || action.code === 'Space' || action.code === 'Enter') start(); continue; }
-      if (screen === 'over') { if (action.code === 'KeyR' || action.code === 'Enter') start(); continue; }
+      if(screen==='select'){
+        if(/^Digit[1-5]$/.test(action.code||''))world.chooseHero(HEROES[Number(action.code.slice(-1))-1].id);
+        const jobKeys=['KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY'];if(jobKeys.includes(action.code))world.chooseJob(JOBS[jobKeys.indexOf(action.code)].id);
+        if(action.type==='click'){
+          if(action.y>=142&&action.y<=424){const i=Math.floor((action.x-18)/250);if(i>=0&&i<5)world.chooseHero(HEROES[i].id);}
+          if(action.y>=472&&action.y<=571){const i=Math.floor((action.x-18)/208);if(i>=0&&i<6)world.chooseJob(JOBS[i].id);}
+          if(action.x>=430&&action.x<=850&&action.y>=629&&action.y<=690)start();
+        }
+        if(action.code==='Space'||action.code==='Enter')start();continue;
+      }
+      if (screen === 'over') { if (action.code === 'KeyR' || action.code === 'Enter') start(true); continue; }
       if(world.state.pendingDraft){
         if(/^Digit[1-3]$/.test(action.code||''))world.chooseUpgrade(Number(action.code.slice(-1))-1);
         if(action.type==='click'&&action.x>=938&&action.x<=1240&&action.y>=305&&action.y<590)world.chooseUpgrade(Math.floor((action.y-305)/95));
@@ -43,6 +53,7 @@ if (params.has('shot')) {
       if (action.code === 'KeyP' || action.code === 'Escape') { screen = screen === 'paused' ? 'play' : 'paused'; continue; }
       if (screen === 'paused') continue;
       if (action.code === 'KeyE') world.interact(action.shift);
+      if (action.code === 'Space') world.attack();
       if (action.code === 'KeyB') { world.state.buildOpen = !world.state.buildOpen; world.state.placing = null; }
       if(action.code==='Tab'&&world.state.buildOpen){world.state.craftTab=world.state.craftTab==='camp'?'tools':'camp';continue;}
       if((action.code==='BracketRight'||action.code==='BracketLeft')&&world.state.buildOpen){world.state.craftPage=(world.state.craftPage+(action.code==='BracketRight'?1:2))%3;world.state.craftTab='camp';continue;}
@@ -65,11 +76,11 @@ if (params.has('shot')) {
           const point = screenToWorld(x, y, world.state); world.place(point.x, point.y);
         } else {
           const point = screenToWorld(x, y, world.state);
-          const enemy = [...world.state.wolves,...world.state.boars].find(w => Math.hypot(w.x-point.x,w.y-point.y)<85 && Math.hypot(w.x-world.state.player.x,w.y-world.state.player.y)<(world.state.tools.spear?150:92));
+          const enemy = [...world.state.wolves,...world.state.boars,...world.state.monsters].find(w => Math.hypot(w.x-point.x,w.y-point.y)<85 && Math.hypot(w.x-world.state.player.x,w.y-world.state.player.y)<attackRange(world.state));
           const r = world.nearestResource();
-          if (enemy) world.attack();
+          if (enemy) world.attack(point);
           else if (r && Math.hypot(point.x - r.x, point.y - r.y) < 90) clickGather = .8;
-          else if (!world.interact()) world.attack();
+          else if (!world.interact()) world.attack(point);
         }
       }
     }

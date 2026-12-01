@@ -2,7 +2,7 @@ import { STEP, distance, nightAmount } from './config.js';
 
 // Replay ordinary walking, gathering, crafting, fishing and cooking; no injected inventory or entities.
 export function stageShot(name, world) {
-  world.reset();
+  world.reset();world.chooseHero(name==='night'?'knight':'warrior');world.chooseJob(name==='night'?'builder':'woodcutter');
   const s=world.state;
   function tick(seconds,input={}) {for(let n=0;n<Math.ceil(seconds/STEP);n++) {
     if(s.pendingDraft){const choices=s.pendingDraft.choices;world.chooseUpgrade(choices.findIndex(id=>id!=='axe'&&id!=='speed'));}
@@ -14,13 +14,13 @@ export function stageShot(name, world) {
   }
   function gather(id,count) {
     const r=s.resources[id];walk(r.x+(r.kind==='tree'?60:-54),r.y+14);
-    const before=s.gathered;
-    for(let n=0;n<count*60+100&&s.gathered<before+count;n++) world.step(STEP,{gather:true});
-    if(s.gathered!==before+count) throw Error('Replay gathering failed');
+    const before=r.stock;
+    for(let n=0;n<count*60+100&&r.stock>before-count;n++) world.step(STEP,{gather:true});
+    if(r.stock!==before-count) throw Error('Replay gathering failed');
   }
   function build(kind,x,y) {if(!world.chooseBuild(kind)||!world.place(x,y))throw Error('Replay build failed: '+kind);}
   gather(0,24);gather(2,8);gather(3,4);
-  walk(1240,930);build('campfire',1280,950);build('tent',1160,885);
+  walk(1240,930);build('campfire',name==='night'?1370:1280,name==='night'?830:950);build('tent',1160,885);
   tick(.3,{x:0,y:1});
   if(name==='build') {
     build('wall',1285,795);walk(1390,1110);walk(1390,930);tick(.35);s.buildOpen=true;
@@ -35,7 +35,7 @@ export function stageShot(name, world) {
     // Harvest the intact left pine through the same gathering input as ordinary play.
     // Frame its complete crown and the campsite, with the pack behind the survivor.
     walk(1168,1046);
-    while(!s.raining&&!s.over)tick(STEP);
+    while(s.time<314.25&&!s.over)tick(STEP);
     s.camera={x:415,y:555};
     tick(.76,{gather:true});
     if(s.target?.id!==1 || s.target.stock!==23 || !s.wolves.some(w=>w.alpha) || !s.raining || s.player.attack>0) throw Error('Replay tree chopping failed');
