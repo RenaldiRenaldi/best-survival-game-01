@@ -43,11 +43,11 @@ export function createRenderer(canvas) {
   }
   function sky(state, night) {
     const g = c.createLinearGradient(0, 0, 0, 220);
-    g.addColorStop(0, night > .5 ? '#111b39' : '#538f9d');
-    g.addColorStop(1, night > .5 ? '#51476d' : '#e2d8ae');
+    g.addColorStop(0, night > .5 ? '#070d20' : '#70b8d0');
+    g.addColorStop(1, night > .5 ? '#252543' : '#ffe7ad');
     c.fillStyle = g; c.fillRect(0, 0, WIDTH, HEIGHT);
     if (night > .1) {
-      for (let i = 0; i < 90; i++) {
+      for (let i = 0; i < 125; i++) {
         const x = (i * 137.508 + 35) % WIDTH, y = 8 + ((i * 47.93) % 155);
         c.globalAlpha = night * (.35 + .65 * Math.abs(Math.sin(i + state.elapsed * .7)));
         ellipse(x, y, i % 7 === 0 ? 1.9 : 1, i % 7 === 0 ? 1.9 : 1, '#eef6f4');
@@ -84,7 +84,7 @@ export function createRenderer(canvas) {
     }
   }
   function ground(state) {
-    const g = c.createLinearGradient(0, 190, 0, 720); g.addColorStop(0, '#789654'); g.addColorStop(1, '#416e44');
+    const g = c.createLinearGradient(0, 190, 0, 720); g.addColorStop(0, '#91ae62'); g.addColorStop(1, '#547c40');
     c.fillStyle = g; c.fillRect(0, 204, WIDTH, 516);
     // Broad washes and seeded tufts make the forest floor feel illustrated rather than tiled.
     for (let i = 0; i < 150; i++) {
@@ -259,15 +259,15 @@ export function createRenderer(canvas) {
     if (night > 0) {
       light.clearRect(0, 0, WIDTH, HEIGHT);
       light.globalCompositeOperation = 'source-over';
-      light.fillStyle = `rgba(8,17,43,${night * .73})`; light.fillRect(0, 192, WIDTH, HEIGHT - 192);
+      light.fillStyle = `rgba(3,8,25,${night * .88})`; light.fillRect(0, 192, WIDTH, HEIGHT - 192);
       light.globalCompositeOperation = 'destination-out';
       function hole(x, y, radius, strength) {
         const g = light.createRadialGradient(x, y, 10, x, y, radius); g.addColorStop(0, `rgba(0,0,0,${strength})`); g.addColorStop(.4, `rgba(0,0,0,${strength * .85})`); g.addColorStop(1, 'rgba(0,0,0,0)');
         light.fillStyle = g; light.fillRect(x - radius, y - radius, radius * 2, radius * 2);
       }
       const p = worldToScreen(state.player.x, state.player.y, state);
-      hole(p.x, p.y - 20, state.inventory.torch ? 195 : 105, .78);
-      for (const s of state.structures) if (s.kind === 'campfire') { const pos = worldToScreen(s.x, s.y, state); hole(pos.x, pos.y - 15, 260, 1); }
+      hole(p.x, p.y - 20, state.inventory.torch ? 155 : 48, .55);
+      for (const s of state.structures) if (s.kind === 'campfire') { const pos = worldToScreen(s.x, s.y, state); hole(pos.x, pos.y - 15, 230, 1); }
       c.drawImage(shade, 0, 0);
       for (const s of state.structures) if (s.kind === 'campfire') {
         const p = worldToScreen(s.x, s.y, state); glow(p.x, p.y - 30, 215, 'rgba(255,174,56,.24)');
@@ -305,15 +305,15 @@ export function createRenderer(canvas) {
     c.restore();
   }
   function bar(label, value, x, y, color) {
-    text(label, x, y, 11, '#c8d5be', 'left', '700'); text(`${Math.ceil(value)} / 100`, x + 225, y, 14, cream, 'right', '700');
-    panel(x, y + 9, 225, 12, '#263b36', '#567064', 6);
+    text(label, x, y, 14, '#ecf5db', 'left', '800'); text(`${Math.ceil(value)} / 100`, x + 225, y, 19, cream, 'right', '800');
+    panel(x, y + 9, 225, 18, '#182722', '#91a986', 7);
     const g = c.createLinearGradient(x, 0, x + 225, 0); g.addColorStop(0, color[0]); g.addColorStop(1, color[1]);
-    c.beginPath(); c.roundRect(x + 2, y + 11, Math.max(0, 221 * value / 100), 8, 4); c.fillStyle = g; c.fill();
+    c.beginPath(); c.roundRect(x + 2, y + 11, Math.max(0, 221 * value / 100), 14, 5); c.fillStyle = g; c.fill();
   }
   function hud(state, night) {
     panel(24, 20, 260, 76); text('EMBERWILD', 44, 53, 25, cream, 'left', '500', 'Georgia');
     text('KEEP THE LAST LIGHT BURNING', 45, 76, 9.5, gold, 'left', '700');
-    panel(304, 20, 524, 76); bar('HEALTH', state.player.health, 324, 45, ['#b04e49', '#e37b62']); bar('HUNGER', state.player.hunger, 581, 45, ['#c9823c', '#ebbd68']);
+    panel(304, 15, 524, 86); bar('HEALTH', state.player.health, 324, 42, ['#df5147', '#ff9775']); bar('HUNGER', state.player.hunger, 581, 42, ['#e68b2d', '#ffdc72']);
     panel(1054, 20, 202, 76);
     const nightLabel = night > .5, phase = (state.time % CYCLE) / CYCLE;
     ellipse(1084, 50, 12, 12, nightLabel ? '#d9dfc9' : '#f5cf79');
@@ -324,14 +324,23 @@ export function createRenderer(canvas) {
     const until = nightLabel ? Math.ceil((CYCLE - state.time % CYCLE)) : Math.ceil(CYCLE * .6 - state.time % CYCLE);
     text(nightLabel ? `${until}s until dawn` : `${Math.max(0, until)}s until night`, 1255, 119, 12, '#e1e1c5', 'right');
     // A small visible time ribbon reinforces the day/night rhythm without obscuring the sky.
-    panel(868, 24, 160, 30, 'rgba(13,30,31,.6)', 'rgba(204,220,173,.2)', 15);
-    text(nightLabel ? 'THE WILD IS AWAKE' : 'THE GREENWOOD', 948, 44, 10, gold, 'center', '700');
+    panel(844, 20, 190, 76, 'rgba(13,30,31,.94)', '#9e9863', 12);
+    const survived = Math.min(3, Math.floor(state.elapsed / CYCLE));
+    text(survived === 3 ? 'GOAL COMPLETE' : 'SURVIVE 3 DAYS', 939, 43, 14, gold, 'center', '800');
+    text(survived === 3 ? 'Keep the fire burning' : `Day ${Math.min(state.day, 3)} / 3`, 939, 64, 14, cream, 'center', '700');
+    for (let i = 0; i < 3; i++) panel(871 + i * 47, 76, 41, 6, survived > i ? '#f7d081' : '#42544a', '#81906a', 3);
     const nearFire = state.structures.some(s => s.kind === 'campfire' && distance(s, state.player) < 160);
-    if (nearFire) { panel(28, 536, 207, 45); icon('campfire', 51, 562, .65); text('SHELTERED BY FIRE', 75, 556, 11, gold, 'left', '700'); text('Warmth slows hunger', 75, 574, 11, muted); }
-    if (night > .6 && state.wolves.length) {
+    panel(28, 536, 238, 45, nearFire ? 'rgba(42,52,29,.96)' : 'rgba(20,35,35,.94)', nearFire ? '#e8bd5e' : '#728077');
+    icon('campfire', 51, 562, .65); text(nearFire ? 'SHELTERED' : 'SURVIVE 3 DAYS', 75, 556, 13, nearFire ? '#ffe08a' : cream, 'left', '800'); text(nearFire ? 'Firelight · hunger drains slower' : `Day ${Math.min(state.day, 3)} of 3 · ${3 - Math.min(state.day, 3)} to go`, 75, 574, 11, cream);
+    if (state.wolves.length) {
       panel(993, 150, 263, 49, 'rgba(42,29,34,.9)', '#95684d');
       text('!', 1016, 182, 25, '#f0ac76', 'center', '700');
-      text(`${state.wolves.length} WOLVES NEARBY`, 1041, 172, 13, '#f2cda1', 'left', '700'); text('Space / click · swing axe', 1041, 189, 11, '#c5b7a5');
+      text(`${state.wolves.length} WOLVES NEARBY`, 1041, 172, 13, '#f2cda1', 'left', '700'); text(night > .6 ? 'Space / click · swing axe' : 'Pack sighted · prepare for dusk', 1041, 189, 11, '#c5b7a5');
+    } else {
+      panel(993, 150, 263, 49, 'rgba(42,29,34,.94)', '#bd8d61');
+      text('!', 1016, 182, 25, '#ffd194', 'center', '800');
+      text('WOLVES AT NIGHTFALL', 1041, 172, 13, '#ffe1b5', 'left', '800');
+      text('Build a fire · keep your axe ready', 1041, 189, 11, '#eee1cf');
     }
     if (state.toastLife > 0) {
       c.font = '500 15px sans-serif'; const w = Math.min(700, c.measureText(state.toast).width + 62);
@@ -340,7 +349,7 @@ export function createRenderer(canvas) {
     }
     // Bottom dock: six inventory slots, names, counts and keyboard hints are always visible.
     panel(24, 602, 1232, 98, 'rgba(12,29,30,.96)', 'rgba(222,219,170,.28)', 16);
-    text('YOUR SUPPLIES', 47, 630, 10, gold, 'left', '700');
+    text('INVENTORY / SUPPLIES', 47, 630, 13, gold, 'left', '800');
     text(`${state.inventory.wood} wood  ·  ${state.inventory.stone} stone`, 47, 657, 16, cream, 'left', '600');
     text(`${state.inventory.berries} berries  ·  ${state.inventory.meat} meat`, 47, 680, 13, muted);
     for (let i = 0; i < 6; i++) {
@@ -349,8 +358,9 @@ export function createRenderer(canvas) {
       text(i + 1, x + 9, 630, 10, selected ? gold : muted, 'left', '700');
       c.save(); if (!state.inventory[item]) c.globalAlpha = .37;
       icon(item, x + 39, 646, item === 'stone' ? .55 : .8); c.restore();
-      text(state.inventory[item], x + 65, 659, 14, cream, 'right', '700');
-      text(item === 'berries' ? 'BERRIES' : item.toUpperCase(), x + 38, 678, 9, selected ? gold : muted, 'center', '700');
+      panel(x + 48, 642, 25, 24, '#0c211f', '#71846b', 4);
+      text(state.inventory[item], x + 60, 660, 18, cream, 'center', '800');
+      text(item === 'berries' ? 'BERRIES' : item.toUpperCase(), x + 38, 682, 11, selected ? gold : '#dfebd5', 'center', '800');
     }
     text('1–6  select / eat', 928, 636, 11, muted); text('E  gather', 928, 658, 12, cream); text('P  pause', 928, 679, 11, muted);
     panel(1091, 625, 143, 56, state.buildOpen ? '#685c3a' : '#c7a76a', '#e4cb8a', 8);

@@ -1,13 +1,13 @@
 // This entrypoint hands in Emberwild, a 2D canvas survival game with a day/night cycle.
 // Players manage health, hunger, and inventory while gathering wood, stone, and berries,
 // building a campfire and shelter, and surviving the threat of wolves.
-// It packages the game and screenshots, then gives the dossier Emberwild's name and description.
+// It hands in the game and screenshots and writes the dossier with buildDossier.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,11 +38,6 @@ try {
     join(out, 'dossier.json'),
     buildDossier(out, caps),
   );
-  const dossierPath = join(out, 'dossier.json');
-  const dossier = JSON.parse(readFileSync(dossierPath, 'utf8'));
-  dossier.game_name = 'Emberwild';
-  dossier.description = 'A 2D canvas survival game with a day/night cycle, health and hunger, inventory, gathering wood, stone, and berries, building a campfire and shelter, and wolves as the threat.';
-  writeFileSync(dossierPath, JSON.stringify(dossier));
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The

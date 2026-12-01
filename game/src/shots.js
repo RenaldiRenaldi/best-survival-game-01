@@ -26,8 +26,10 @@ export function stageShot(name, world) {
   gather(2, 6);
   gather(3, 4);
   if (name === 'day') {
-    gather(0, 1); tick(.32, { gather: true });
-    world.toast('FIRST LIGHT  /  A little wood goes a long way.');
+    walk(HOME.x, HOME.y);
+    build('campfire', HOME.x + 76, HOME.y + 48);
+    gather(1, 1); tick(.34, { gather: true });
+    world.toast('CAMP ESTABLISHED  /  Gather before the pack arrives.');
     return { screen: 'play' };
   }
   walk(HOME.x, HOME.y);
